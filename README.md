@@ -62,6 +62,18 @@ See: MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 1, §3 
 | `GroupAction.commute` | Translations in a finite abelian group commute; so do quasi-cyclic (circulant) products. |
 | `GroupAction.convolution-action : ∀ a f i → Push.convolution _∙_ a f i ≈ F.act a f i` | The action is group convolution. |
 
+## Zero-syndrome filter
+
+[ParityFilter.agda](src/Coding/ParityFilter.agda). `filter H x` is the standard library's decision of `Kernel H x` (`Data.Fin.Properties.all?`), read as a Boolean.
+
+| Agda | Mathematical content |
+|---|---|
+| `filter-complete`, `filter-sound` | `filter H x ≡ true` exactly when $Hx = 0$. |
+| `filter-coset : Kernel H c → filter H (x ⊞ c) ≡ filter H x` | Adding a codeword does not change the verdict. |
+| `separated-filter` | If a coarse test accepts no nonzero codeword, the coarse test and the filter together accept only $0$. |
+| `single-error-detected` | The [7,4] Hamming check matrix rejects every single-bit error. |
+| `no-checks-pass`, `nonzero-witness` | With no checks a nonzero word passes. |
+
 ## Provenance
 
 | Module | Source | Change |
@@ -71,3 +83,4 @@ See: MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 1, §3 
 | `Coding.Binary` | agda-qec `main` (`fedf629`) `src/Coding/Binary.agda`, from Quest 26 | Unchanged. |
 | `Coding.CommutingShifts` | agda-qec `vector-decoders` (`a2bce13`) `src/Coding/CommutingShifts.agda`, from Quest 26 | Unchanged. |
 | `Coding.BinaryDistance` | New | Relates `Coding.Binary` words to `Coding.HammingDistance`. |
+| `Coding.ParityFilter` | Quest 22 `Bridges/ParityFilter.agda` | `allZero` and its two lemmas replaced by the standard library's decision procedure; the Hamming matrix is defined here (it equals agda-qec's `Coding.Hamming.H`). |
