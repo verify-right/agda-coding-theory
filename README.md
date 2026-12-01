@@ -2,7 +2,7 @@
 
 Constructive proofs about error-correcting codes: Hamming distance, minimum distance and unique decoding, and binary linear codes.
 
-Depends on the Agda standard library 2.4.1.
+Depends on the Agda standard library 2.4.1 and, for binary linear codes, [agda-finite-fourier](https://github.com/verify-right/agda-finite-fourier) (finite sums), which depends on [agda-polynomial-algebra](https://github.com/verify-right/agda-polynomial-algebra); register all three in `~/.agda/libraries`. CI pins agda-finite-fourier at `933bd1b` and agda-polynomial-algebra at `51becae` in [agda.yml](.github/workflows/agda.yml).
 
 [Tutorials](TUTORIALS.md) · [Decisions](DECISIONS.md)
 
@@ -34,9 +34,40 @@ Together these make `distance` a metric with values in ℕ.
 
 See: MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 1, §3 (a code of minimum distance $d$ corrects $\lfloor (d-1)/2\rfloor$ errors). Mathlib states the triangle inequality as `hammingDist_triangle` in [Mathlib.InformationTheory.Hamming](https://leanprover-community.github.io/mathlib4_docs/Mathlib/InformationTheory/Hamming.html). Rocq: [infotheo](https://github.com/affeldt-aist/infotheo) `ecc_classic`, Affeldt, Garrigue and Saikawa, [A Library for Formalization of Linear Error-Correcting Codes](https://doi.org/10.1007/s10817-019-09538-8), J. Automated Reasoning 64, 2020.
 
+## Binary linear codes
+
+[Binary.agda](src/Coding/Binary.agda): words `Word n = Fin n → Bool`, matrices `Matrix m n = Fin m → Word n`, arithmetic in the Boolean ring `xor-∧-commutativeRing` of the standard library, and sums from agda-finite-fourier's `Algebra.FiniteSums`. A linear code is the kernel of a parity-check matrix `H`; `apply H e` is the syndrome of `e`.
+
+| Agda | Mathematical content |
+|---|---|
+| `syndrome-add : ∀ {m n} (H : Matrix m n) e f → apply H (e ⊞ f) ≐ (apply H e ⊞ apply H f)` | $H(e+f)=He+Hf$. |
+| `syndrome-coset : ∀ {m n} (H : Matrix m n) e c → Kernel H c → apply H (e ⊞ c) ≐ apply H e` | Adding a codeword does not change the syndrome. |
+| `adjoint : ∀ {m n} (H : Matrix m n) (a : Word m) (b : Word n) → dot a (apply H b) ≡ dot (apply (tr H) a) b` | $\langle a,Hb\rangle=\langle H^{T}a,b\rangle$. |
+| `boundary-cycle : ∀ {m k n} (X : Matrix m n) (Z : Matrix k n) → Orthogonal X Z → ∀ s → Kernel X (apply (tr Z) s)` | If the rows of $Z$ are orthogonal to the rows of $X$, the row space of $Z$ lies in $\ker X$, i.e. in the dual of the row space of $X$. |
+| `cycle-rows` | The converse of `boundary-cycle`. |
+| `dot-comm`, `dot-add`, `dot-unit`, `dot-cat` | Symmetry, linearity and coordinate selection of the dot product, and its value on concatenations. |
+
+[BinaryDistance.agda](src/Coding/BinaryDistance.agda) relates the two representations:
+
+| Agda | Mathematical content |
+|---|---|
+| `xor-weight : ∀ {n} (u v : Vec Bool n) → weight false (zipWith _xor_ u v) ≡ distance u v` | Over GF(2), $d(u,v)=\mathrm{wt}(u+v)$. |
+| `word-weight : ∀ {n} (a b : Word n) → weight false (tabulate (a ⊞ b)) ≡ distance (tabulate a) (tabulate b)` | The same for functional words. |
+
+[CommutingShifts.agda](src/Coding/CommutingShifts.agda), over any commutative ring at level zero: actions $f\mapsto\sum_t a_t\, f\circ s_t$ of families of index maps.
+
+| Agda | Mathematical content |
+|---|---|
+| `Family.commute : (∀ t u i → s u (s t i) ≡ s t (s u i)) → ∀ a b f i → act a (act b f) i ≈ act b (act a f) i` | Commuting index maps give commuting actions. |
+| `GroupAction.commute` | Translations in a finite abelian group commute; so do quasi-cyclic (circulant) products. |
+| `GroupAction.convolution-action : ∀ a f i → Push.convolution _∙_ a f i ≈ F.act a f i` | The action is group convolution. |
+
 ## Provenance
 
 | Module | Source | Change |
 |---|---|---|
 | `Coding.HammingDistance` | Quest 28 `HQC/SymbolDistance.agda` (`miss`, `distance`, `triangle`) and `HQC/Moments.agda` (`weight`) | Byte alphabet replaced by any alphabet with decidable equality; symmetry, `distance-zero` and `weight-distance` added. |
 | `Coding.UniqueDecoding` | Quest 28 `HQC/SymbolDistance.agda` (`unique`, `certified`) | Separated from the Reed–Solomon code: the minimum-distance bound is a hypothesis. |
+| `Coding.Binary` | agda-qec `main` (`fedf629`) `src/Coding/Binary.agda`, from Quest 26 | Unchanged. |
+| `Coding.CommutingShifts` | agda-qec `vector-decoders` (`a2bce13`) `src/Coding/CommutingShifts.agda`, from Quest 26 | Unchanged. |
+| `Coding.BinaryDistance` | New | Relates `Coding.Binary` words to `Coding.HammingDistance`. |
