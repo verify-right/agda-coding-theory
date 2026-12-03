@@ -31,6 +31,11 @@ apply H e i = dot (H i) e
 tr : ∀ {m n} → Matrix m n → Matrix n m
 tr H j i = H i j
 
+-- Addition is XOR, so a + b = 0 forces a = b.
+xor-zero : ∀ a b → a xor b ≡ false → a ≡ b
+xor-zero false false eq = E.refl
+xor-zero true true eq = E.refl
+
 Kernel : ∀ {m n} → Matrix m n → Word n → Set
 Kernel H x = apply H x ≐ zero
 Orthogonal : ∀ {m k n} → Matrix m n → Matrix k n → Set
@@ -42,6 +47,15 @@ dot-add : ∀ {n} (a b c : Word n) → dot a (b ⊞ c) ≡ dot a b xor dot a c
 dot-add {n} a b c = E.trans (S.sum-cong n _ _ (λ i → Law.distribˡ (a i) (b i) (c i))) (S.sum-add n _ _)
 dot-unit : ∀ {n} (a : Word n) j → dot a (delta j) ≡ a j
 dot-unit {n} a j = E.trans (dot-comm a (delta j)) (S.select n j a)
+dot-cong : ∀ {n} (r : Word n) {x y} → x ≐ y → dot r x ≡ dot r y
+dot-cong {n} r eq = S.sum-cong n _ _ (λ i → cong (r i ∧_) (eq i))
+dot-add-left : ∀ {n} (p r x : Word n) → dot (p ⊞ r) x ≡ dot p x xor dot r x
+dot-add-left p r x = E.trans (dot-comm _ x)
+  (E.trans (dot-add x p r) (cong₂ _xor_ (dot-comm x p) (dot-comm x r)))
+apply-cong : ∀ {m n} (H : Matrix m n) (f g : Word n) → f ≐ g → apply H f ≐ apply H g
+apply-cong H f g eq i = dot-cong (H i) eq
+apply-congˡ : ∀ {m n} (M N : Matrix m n) → (∀ i j → M i j ≡ N i j) → ∀ x → apply M x ≐ apply N x
+apply-congˡ {n = n} M N eq x i = S.sum-cong n _ _ (λ j → cong (_∧ x j) (eq i j))
 syndrome-add : ∀ {m n} (H : Matrix m n) e f → apply H (e ⊞ f) ≐ (apply H e ⊞ apply H f)
 syndrome-add H e f i = dot-add (H i) e f
 syndrome-coset : ∀ {m n} (H : Matrix m n) e c → Kernel H c → apply H (e ⊞ c) ≐ apply H e
