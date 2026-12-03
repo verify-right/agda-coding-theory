@@ -19,9 +19,12 @@ open import Data.Nat.Combinatorics using (_C_; nCk+nC[k+1]≡[n+1]C[k+1])
 open import Data.Integer.Base as ℤ using (ℤ; +_; 0ℤ; 1ℤ; -1ℤ)
 import Data.Integer.Properties as ZP
 open import Data.Integer.Solver using (module +-*-Solver)
-open import Data.Vec.Functional using (_∷_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂)
 open import Coding.Binary using (Word; dot)
+open import Probability.FixedWeight using (weight; zeros; cons; vectors; count; common; odd)
+_∷_ : ∀ {n} → Bool → Word n → Word (suc n)
+_∷_ = cons
+infixr 5 _∷_
 import Data.Fin.Base as Fin
 
 -- Sum over all words, splitting on the first coordinate.
@@ -29,11 +32,7 @@ total : ∀ n → (Word n → ℤ) → ℤ
 total zero f = f (λ ())
 total (suc n) f = total n (λ z → f (false ∷ z)) ℤ.+ total n (λ z → f (true ∷ z))
 
-ones zeros : ∀ {n} → Word n → ℕ
-ones {zero} z = 0
-ones {suc n} z = (if z Fin.zero then 1 else 0) ℕ.+ ones (λ i → z (Fin.suc i))
-zeros {zero} z = 0
-zeros {suc n} z = (if z Fin.zero then 0 else 1) ℕ.+ zeros (λ i → z (Fin.suc i))
+-- `weight` and `zeros` (agda-probability) count ones and zeros.
 
 -- (−1)^b.
 ε : Bool → ℤ
@@ -42,7 +41,7 @@ zeros {suc n} z = (if z Fin.zero then 0 else 1) ℕ.+ zeros (λ i → z (Fin.suc
 
 -- Σ_{|z| = k} (−1)^(y·z).
 character : ∀ {n} → Word n → ℕ → ℤ
-character {n} y k = total n (λ z → if ones z ≡ᵇ k then ε (dot y z) else 0ℤ)
+character {n} y k = total n (λ z → if weight z ≡ᵇ k then ε (dot y z) else 0ℤ)
 
 -- Coefficient sequences and multiplication by 1 + (−1)^b t.
 Series : Set
@@ -89,13 +88,13 @@ private
 private
   -- Both cases share one proof once b ∧ false and b ∧ true compute.
   cons-case : ∀ {n} b (y : Word n) k →
-    total n (λ z → if ones z ≡ᵇ k then ε (dot y z) else 0ℤ)
-      ℤ.+ total n (λ z → if suc (ones z) ≡ᵇ k then ε (b Coding.Binary.xor dot y z) else 0ℤ)
+    total n (λ z → if weight z ≡ᵇ k then ε (dot y z) else 0ℤ)
+      ℤ.+ total n (λ z → if suc (weight z) ≡ᵇ k then ε (b Coding.Binary.xor dot y z) else 0ℤ)
     ≡ times b (character y) k
   cons-case {n} b y zero = trans (cong (λ x → character y zero ℤ.+ x) (total-zero n)) (ZP.+-identityʳ _)
   cons-case {n} b y (suc k) = cong (λ x → character y (suc k) ℤ.+ x)
-    (trans (total-cong n (λ z → trans (cong (λ e → if ones z ≡ᵇ k then e else 0ℤ) (ε-xor b (dot y z)))
-                                      (scale-if (ε b) (ones z ≡ᵇ k) (ε (dot y z)))))
+    (trans (total-cong n (λ z → trans (cong (λ e → if weight z ≡ᵇ k then e else 0ℤ) (ε-xor b (dot y z)))
+                                      (scale-if (ε b) (weight z ≡ᵇ k) (ε (dot y z)))))
            (total-scale n (ε b) _))
 
 character-cons : ∀ {n} b (y : Word n) k → character (b ∷ y) k ≡ times b (character y) k
@@ -122,8 +121,8 @@ krawtchouk-zeros zero b k = refl
 krawtchouk-zeros (suc a) b k = trans (times-cong true (krawtchouk-zeros a b) k) (times-comm true false (krawtchouk a b) k)
 
 -- The Fourier characterization.
-character-krawtchouk : ∀ {n} (y : Word n) k → character y k ≡ krawtchouk (ones y) (zeros y) k
-cons-krawtchouk : ∀ {n} b (y : Word n) k → character (b ∷ y) k ≡ krawtchouk (ones (b ∷ y)) (zeros (b ∷ y)) k
+character-krawtchouk : ∀ {n} (y : Word n) k → character y k ≡ krawtchouk (weight y) (zeros y) k
+cons-krawtchouk : ∀ {n} b (y : Word n) k → character (b ∷ y) k ≡ krawtchouk (weight (b ∷ y)) (zeros (b ∷ y)) k
 
 character-krawtchouk {zero} y zero = refl
 character-krawtchouk {zero} y (suc k) = refl
@@ -131,7 +130,7 @@ character-krawtchouk {suc n} y k = cons-krawtchouk (y Fin.zero) (λ i → y (Fin
 
 cons-krawtchouk true y k = trans (character-cons true y k) (times-cong true (character-krawtchouk y) k)
 cons-krawtchouk false y k = trans (character-cons false y k)
-  (trans (times-cong false (character-krawtchouk y) k) (sym (krawtchouk-zeros (ones y) (zeros y) k)))
+  (trans (times-cong false (character-krawtchouk y) k) (sym (krawtchouk-zeros (weight y) (zeros y) k)))
 
 -- At y = 0 the sum counts weight-k words: K_k(0; b) = C(b, k). Dividing
 -- by it normalizes the transform of the uniform weight-k distribution.
@@ -162,3 +161,61 @@ private
 
     direct : character y 2 ≡ Z.- (+ 2)
     direct = refl
+
+------------------------------------------------------------------------
+-- Counting form: K_k(|y|) = #{|z| = k, |y ∧ z| even} − #{|z| = k, |y ∧ z| odd},
+-- over agda-probability's enumeration `vectors`.
+
+open import Data.List.Base as List using (List; _++_; map)
+open import Data.Bool.Base using (_∧_)
+import Coding.Binary
+
+-- Σ_{z ∈ zs} f(z).
+listSum : ∀ {A : Set} → (A → ℤ) → List A → ℤ
+listSum f List.[] = 0ℤ
+listSum f (z List.∷ zs) = f z ℤ.+ listSum f zs
+
+private
+  listSum-++ : ∀ {n} (f : Word n → ℤ) xs ys → listSum f (xs ++ ys) ≡ listSum f xs ℤ.+ listSum f ys
+  listSum-++ f List.[] ys = sym (ZP.+-identityˡ _)
+  listSum-++ f (x List.∷ xs) ys = trans (cong (λ s → f x ℤ.+ s) (listSum-++ f xs ys)) (sym (ZP.+-assoc (f x) _ _))
+
+  listSum-map : ∀ {m n} (f : Word n → ℤ) (g : Word m → Word n) xs → listSum f (map g xs) ≡ listSum (λ z → f (g z)) xs
+  listSum-map f g List.[] = refl
+  listSum-map f g (x List.∷ xs) = cong (λ s → f (g x) ℤ.+ s) (listSum-map f g xs)
+
+total-vectors : ∀ n f → total n f ≡ listSum f (vectors n)
+total-vectors zero f = sym (ZP.+-identityʳ _)
+total-vectors (suc n) f = sym (trans (listSum-++ f (map (cons false) (vectors n)) (map (cons true) (vectors n)))
+  (cong₂ ℤ._+_ (trans (listSum-map f (cons false) (vectors n)) (sym (total-vectors n _)))
+                (trans (listSum-map f (cons true) (vectors n)) (sym (total-vectors n _)))))
+
+-- The inner product is the parity of the overlap.
+dot-odd : ∀ {n} (y z : Word n) → dot y z ≡ odd (common y z)
+dot-odd {zero} y z = refl
+dot-odd {suc n} y z = trans (cong ((y Fin.zero ∧ z Fin.zero) Coding.Binary.xor_) (dot-odd (λ i → y (Fin.suc i)) (λ i → z (Fin.suc i))))
+  (step (y Fin.zero ∧ z Fin.zero) _)
+  where
+  step : ∀ b m → (b Coding.Binary.xor odd m) ≡ odd ((if b then 1 else 0) ℕ.+ m)
+  step false m = refl
+  step true m = refl
+
+private
+  signed-count : ∀ {A : Set} (a b : A → Bool) (f : A → ℤ) → (∀ x → f x ≡ (if a x then ε (b x) else 0ℤ)) → ∀ xs →
+    listSum f xs ≡ + count (λ x → a x ∧ not (b x)) xs ℤ.- + count (λ x → a x ∧ b x) xs
+  signed-count a b f f≡ List.[] = refl
+  signed-count a b f f≡ (x List.∷ xs) = trans (cong₂ ℤ._+_ (f≡ x) (signed-count a b f f≡ xs)) (step (a x) (b x) _ _)
+    where
+    open +-*-Solver
+    step : ∀ p q e o → (if p then ε q else 0ℤ) ℤ.+ (+ e ℤ.- + o)
+         ≡ + ((if p ∧ not q then 1 else 0) ℕ.+ e) ℤ.- + ((if p ∧ q then 1 else 0) ℕ.+ o)
+    step false q e o = ZP.+-identityˡ _
+    step true false e o = solve 2 (λ e o → con 1ℤ :+ (e :- o) := (con 1ℤ :+ e) :- o) refl (+ e) (+ o)
+    step true true e o = solve 2 (λ e o → con -1ℤ :+ (e :- o) := e :- (con 1ℤ :+ o)) refl (+ e) (+ o)
+
+character-count : ∀ {n} (y : Word n) k →
+  character y k ≡ + count (λ z → (weight z ≡ᵇ k) ∧ not (odd (common y z))) (vectors n)
+               ℤ.- + count (λ z → (weight z ≡ᵇ k) ∧ odd (common y z)) (vectors n)
+character-count {n} y k = trans (total-vectors n _)
+  (signed-count (λ z → weight z ≡ᵇ k) (λ z → odd (common y z)) _
+    (λ z → cong (λ d → if weight z ≡ᵇ k then ε d else 0ℤ) (dot-odd y z)) (vectors n))
