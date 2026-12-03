@@ -86,6 +86,12 @@ $$\Pr[\text{decode}\ne\text{sent}]\le\sum_k\Pr\big[k\ne\text{sent}\wedge 2\lvert
 
 The probability statements come from [agda-probability](../agda-probability) and hold for weights in any ordered semiring.
 
+## Krawtchouk polynomials
+
+[Krawtchouk.agda](src/Coding/Krawtchouk.agda) computes the Fourier transform of the set of weight-$k$ words in $\mathbb F_2^n$. For $y$ with $a$ ones and $b$ zeros, `character-krawtchouk` proves
+$$\sum_{|z|=k}(-1)^{y\cdot z}=K_k(a;n),$$
+the coefficient of $t^k$ in $(1-t)^a(1+t)^b$ (MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 5, §7). The generating function $\sum_z(-1)^{y\cdot z}t^{|z|}$ gains a factor $1+(-1)^{y_i}t$ per coordinate (`character-cons`), and these factors commute (`times-comm`). `krawtchouk-binomial` gives $K_k(0;n)=\binom nk$. So the uniform distribution on weight-$k$ words has transform $K_k(|y|;n)/\binom nk$, which depends on $y$ only through $|y|$. The examples check $K_2(\cdot\,;4)=(6,0,-2,0,6)$, and compare one value with the defining sum over all 16 words.
+
 ## Provenance
 
 | Module | Source | Change |
