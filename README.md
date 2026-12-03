@@ -74,6 +74,18 @@ See: MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 1, §3 
 | `single-error-detected` | The [7,4] Hamming check matrix rejects every single-bit error. |
 | `no-checks-pass`, `nonzero-witness` | With no checks a nonzero word passes. |
 
+## Nearest-neighbour decoding failure
+
+Let $c_0$ be sent, $e$ the error, $y=c_0\oplus e$ the received word, $c_1$ another codeword and $c=c_0\oplus c_1$. Counting coordinates gives `competitor-distance`:
+$$d(y,c_1)+2\lvert e\wedge c\rvert=d(y,c_0)+\lvert c\rvert.$$
+In [NearestNeighbour.agda](src/Coding/NearestNeighbour.agda), `at-least-as-close` and `as-close-if` show that $c_1$ is at least as close as $c_0$ exactly when $2\lvert e\wedge c\rvert\ge\lvert c\rvert$; `strictly-closer` and `strictly-closer-only-if` show that $c_0$ is strictly closer exactly when $2\lvert e\wedge c\rvert<\lvert c\rvert$. Equality is the tie case.
+
+[NearestNeighbourFailure.agda](src/Coding/NearestNeighbourFailure.agda) takes any finite family `code : Fin K → Vec Bool n` and a decoder with a proof `nearest` that it returns a closest codeword. A minimum-distance decoder is a hypothesis here, not an assumption about the algorithm: the theorem applies to a concrete decoder only through such a proof. For arbitrary weights on outcomes $\omega$, each with a sent index and an error, `failure-bound` proves
+$$\Pr[\text{decode}\ne\text{sent}]\le\sum_k\Pr\big[k\ne\text{sent}\wedge 2\lvert e\wedge(c_{\text{sent}}\oplus c_k)\rvert\ge\lvert c_{\text{sent}}\oplus c_k\rvert\big].$$
+Ties count as failures. The error distribution is arbitrary: coordinates may be dependent and need not follow a binary symmetric channel. For a linear code and a fixed sent word, the differences $c_{\text{sent}}\oplus c_k$ run over the nonzero codewords. Proposition 6.1.3 of the [HQC specification v5.1](https://pqc-hqc.org/doc/hqc_specifications_v5.1.pdf) is this union bound evaluated under a binary symmetric channel. [Examples/NearestNeighbour.agda](src/Coding/Examples/NearestNeighbour.agda) checks it on the repetition code of length 3, where it is tight (4 failures out of 8 patterns).
+
+The probability statements come from [agda-probability](../agda-probability) and hold for weights in any ordered semiring.
+
 ## Provenance
 
 | Module | Source | Change |
