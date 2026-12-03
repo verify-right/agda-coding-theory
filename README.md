@@ -2,7 +2,7 @@
 
 Constructive proofs about error-correcting codes: Hamming distance, minimum distance and unique decoding, and binary linear codes.
 
-Depends on the Agda standard library 2.4.1 and, for binary linear codes, [agda-finite-fourier](https://github.com/verify-right/agda-finite-fourier) (finite sums), which depends on [agda-polynomial-algebra](https://github.com/verify-right/agda-polynomial-algebra); register all three in `~/.agda/libraries`. CI pins agda-finite-fourier at `933bd1b` and agda-polynomial-algebra at `51becae` in [agda.yml](.github/workflows/agda.yml).
+Depends on the Agda standard library 2.4.1 and, for binary linear codes, [agda-finite-fourier](https://github.com/verify-right/agda-finite-fourier) (finite sums), which depends on [agda-polynomial-algebra](https://github.com/verify-right/agda-polynomial-algebra). The decoding-failure bounds also use agda-probability. Register all four in `~/.agda/libraries`. CI pins agda-finite-fourier at `933bd1b` and agda-polynomial-algebra at `51becae` in [agda.yml](.github/workflows/agda.yml).
 
 [Tutorials](TUTORIALS.md) · [Decisions](DECISIONS.md)
 
