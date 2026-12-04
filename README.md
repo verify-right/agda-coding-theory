@@ -86,6 +86,14 @@ $$\Pr[\text{decode}\ne\text{sent}]\le\sum_k\Pr\big[k\ne\text{sent}\wedge 2\lvert
 
 The probability statements come from [agda-probability](../agda-probability) and hold for weights in any ordered semiring.
 
+## Block failures under a weight-shell error
+
+[BlockFailure.agda](src/Coding/BlockFailure.agda) handles a received word made of blocks of lengths $m_1,\dots,m_k$, which may differ. Block $i$, received as $a$, is decoded correctly with weight $s_i(a)$ and wrongly with weight $f_i(a)$. Failures are independent across blocks given the whole tuple of blocks; a deterministic decoder has $s_i,f_i\in\{0,1\}$. Write $G_i(w)=\sum_{|a|=w}s_i(a)$ and $B_i(w)=\sum_{|a|=w}f_i(a)$. `block-shells` proves
+
+$$\sum_{|v|=W}\Pr[\text{exactly } j \text{ blocks fail}\mid v]=[z^Wu^j]\prod_i\sum_w\bigl(G_i(w)+uB_i(w)\bigr)z^w,$$
+
+with the coefficient computed block by block (`shells`); `block-at-most` sums over $j\le t$. Dividing by $\binom{\sum m_i}{W}$ gives the law of the number of failing blocks for a uniform received word of weight $W$. Block failures are independent given the blocks, not given only the total weight. Lower bounds on $s_i$, with complementary $f_i$, give lower bounds on the result by `Probability.FailureCount.Bounds.atMost-improve`. This is the corrected form of Proposition 2 and Theorem 1 of Bitzer et al., [ePrint 2025/2259](https://eprint.iacr.org/2025/2259). [Examples/BlockFailure.agda](src/Coding/Examples/BlockFailure.agda) compares the formula with a direct count on three blocks of $\{00,11\}$ and one trivial block.
+
 ## Krawtchouk polynomials
 
 [Krawtchouk.agda](src/Coding/Krawtchouk.agda) computes the Fourier transform of the set of weight-$k$ words in $\mathbb F_2^n$. For $y$ with $a$ ones and $b$ zeros, `character-krawtchouk` proves
