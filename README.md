@@ -35,6 +35,12 @@ Together these make `distance` a metric with values in ℕ.
 
 See: MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 1, §3 (a code of minimum distance $d$ corrects $\lfloor (d-1)/2\rfloor$ errors). Mathlib states the triangle inequality as `hammingDist_triangle` in [Mathlib.InformationTheory.Hamming](https://leanprover-community.github.io/mathlib4_docs/Mathlib/InformationTheory/Hamming.html). Rocq: [infotheo](https://github.com/affeldt-aist/infotheo) `ecc_classic`, Affeldt, Garrigue and Saikawa, [A Library for Formalization of Linear Error-Correcting Codes](https://doi.org/10.1007/s10817-019-09538-8), J. Automated Reasoning 64, 2020.
 
+## Information sets and MDS codes
+
+[InformationSet.agda](src/Coding/InformationSet.agda) works over any finite alphabet in the sense of agda-probability `Probability.Finite`, with $q$ symbols. A mask $s$ selects positions; `agree s u v` says that $u$ and $v$ agree on them, and `Local s E` says that $E$ depends only on those symbols. For a code $\mathrm{enc}:M\to A^n$ in which codewords agreeing on $s$ encode equivalent messages and $|M|=q^{|s|}$, the restriction of the codeword of a uniform message to $s$ is uniform: $q^{n-|s|}\sum_mE(\mathrm{enc}\,m)=\sum_{w\in A^n}E(w)$ (`Code.uniform-on`). The proof counts pairs $(m,w)$ that agree on $s$ in two ways. Each codeword agrees with $q^{n-|s|}$ words (`neighbours`), and each word agrees with exactly one codeword (`Code.N-one`, by the counting pigeonhole principle). For an MDS code with $q^K$ messages, every set of $K$ positions is an information set. Then every mask with $|s|\le K$ extends to one with exactly $K$ positions (`extend`), and the symbols on $s$ are independent and uniform (`MDS.independent`):
+$$q^{n-K}\sum_m\prod_{j\in s}g_j(\mathrm{enc}(m)_j)=\prod_{j\in s}\sum_xg_j(x)\cdot q^{\,n-|s|}.$$
+This is the orthogonal-array property of MDS codes (MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, 1977, Ch. 11). [Examples/InformationSet.agda](src/Coding/Examples/InformationSet.agda) checks it for the binary parity code $(a,b)\mapsto(a,b,a+b)$ by evaluation.
+
 ## Binary linear codes
 
 [Binary.agda](src/Coding/Binary.agda): words `Word n = Fin n → Bool`, matrices `Matrix m n = Fin m → Word n`, arithmetic in the Boolean ring `xor-∧-commutativeRing` of the standard library, and sums from agda-finite-fourier's `Algebra.FiniteSums`. A linear code is the kernel of a parity-check matrix `H`; `apply H e` is the syndrome of `e`.
