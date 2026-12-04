@@ -61,29 +61,29 @@ krawtchouk (suc a) b = times true (krawtchouk a b)
 ------------------------------------------------------------------------
 -- Laws.
 
-private
-  total-cong : ∀ n {f g} → (∀ z → f z ≡ g z) → total n f ≡ total n g
-  total-cong zero f≡g = f≡g _
-  total-cong (suc n) f≡g = cong₂ ℤ._+_ (total-cong n (λ z → f≡g _)) (total-cong n (λ z → f≡g _))
+-- Linearity of `total` and the sign of a sum.
+total-cong : ∀ n {f g} → (∀ z → f z ≡ g z) → total n f ≡ total n g
+total-cong zero f≡g = f≡g _
+total-cong (suc n) f≡g = cong₂ ℤ._+_ (total-cong n (λ z → f≡g _)) (total-cong n (λ z → f≡g _))
 
-  total-scale : ∀ n c f → total n (λ z → c ℤ.* f z) ≡ c ℤ.* total n f
-  total-scale zero c f = refl
-  total-scale (suc n) c f = trans (cong₂ ℤ._+_ (total-scale n c _) (total-scale n c _))
-    (sym (ZP.*-distribˡ-+ c (total n (λ z → f (false ∷ z))) (total n (λ z → f (true ∷ z)))))
+total-scale : ∀ n c f → total n (λ z → c ℤ.* f z) ≡ c ℤ.* total n f
+total-scale zero c f = refl
+total-scale (suc n) c f = trans (cong₂ ℤ._+_ (total-scale n c _) (total-scale n c _))
+  (sym (ZP.*-distribˡ-+ c (total n (λ z → f (false ∷ z))) (total n (λ z → f (true ∷ z)))))
 
-  total-zero : ∀ n → total n (λ _ → 0ℤ) ≡ 0ℤ
-  total-zero zero = refl
-  total-zero (suc n) = cong₂ ℤ._+_ (total-zero n) (total-zero n)
+total-zero : ∀ n → total n (λ _ → 0ℤ) ≡ 0ℤ
+total-zero zero = refl
+total-zero (suc n) = cong₂ ℤ._+_ (total-zero n) (total-zero n)
 
-  ε-xor : ∀ b d → ε (b Coding.Binary.xor d) ≡ ε b ℤ.* ε d
-  ε-xor false false = refl
-  ε-xor false true = refl
-  ε-xor true false = refl
-  ε-xor true true = refl
+ε-xor : ∀ b d → ε (b Coding.Binary.xor d) ≡ ε b ℤ.* ε d
+ε-xor false false = refl
+ε-xor false true = refl
+ε-xor true false = refl
+ε-xor true true = refl
 
-  scale-if : ∀ c (p : Bool) v → (if p then c ℤ.* v else 0ℤ) ≡ c ℤ.* (if p then v else 0ℤ)
-  scale-if c false v = sym (ZP.*-zeroʳ c)
-  scale-if c true v = refl
+scale-if : ∀ c (p : Bool) v → (if p then c ℤ.* v else 0ℤ) ≡ c ℤ.* (if p then v else 0ℤ)
+scale-if c false v = sym (ZP.*-zeroʳ c)
+scale-if c true v = refl
 
 private
   -- Both cases share one proof once b ∧ false and b ∧ true compute.
