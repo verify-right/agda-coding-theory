@@ -1,23 +1,24 @@
 {-# OPTIONS --safe --without-K #-}
 -- Block failures of a received word that is uniform on a weight shell.
 --
--- A received word is a tuple of blocks of lengths m₁, …, m_k (the lengths
--- may differ). Block i, received as a, is decoded correctly with weight
--- sᵢ(a) and wrongly with weight fᵢ(a), independently across blocks given
--- the blocks: for instance an inner decoder with independent randomness
--- per block (dither), or a deterministic one (s, f ∈ {0, 1}). With
---   Gᵢ(w) = Σ_{|a| = w} sᵢ(a),   Bᵢ(w) = Σ_{|a| = w} fᵢ(a),
+-- A received word is a tuple of blocks. Each block is a finite set of points
+-- with a size (`Block`); `bits m` is the set of binary words of length m
+-- sized by Hamming weight, and the lengths may differ between blocks.
+-- Block i, received as a, is decoded correctly with weight sᵢ(a) and wrongly
+-- with weight fᵢ(a), independently across blocks given the blocks: for
+-- instance an inner decoder with independent randomness per block, or a
+-- deterministic one (s, f ∈ {0, 1}). With
+--   Gᵢ(w) = Σ_{size a = w} sᵢ(a),   Bᵢ(w) = Σ_{size a = w} fᵢ(a),
 -- `block-shells` states
---   Σ_{tuples v, |v| = W} Pr[exactly j blocks fail | v] = [z^W u^j] Πᵢ Σ_w (Gᵢ(w) + u·Bᵢ(w)) z^w,
--- the coefficient being computed block by block (`shells`). Divided by
--- C(Σ mᵢ, W), the left side is Pr[exactly j failures] for a received word
--- uniform of weight W. An outer decoder correcting t block errors then
--- succeeds with probability at least Σ_{j ≤ t} of it (`block-at-most`).
+--   Σ_{tuples v, size v = W} Pr[exactly j blocks fail | v] = [z^W u^j] Πᵢ Σ_w (Gᵢ(w) + u·Bᵢ(w)) z^w,
+-- the coefficient being computed one factor at a time (`shellLaw`). For
+-- bit blocks, divided by C(Σ mᵢ, W), the left side is Pr[exactly j
+-- failures] for a received word uniform of weight W. An outer decoder
+-- correcting t block errors then succeeds with probability at least
+-- Σ_{j ≤ t} of it (`block-at-most`).
 --
 -- Conditioning is on the whole tuple of blocks: block failures are
 -- independent given the blocks, not given only the total weight.
--- `Probability.FailureCount.Bounds.atMost-improve` turns lower bounds on
--- sᵢ, with complementary fᵢ, into a lower bound on the result.
 --
 -- This is the corrected form of Proposition 2 and Theorem 1 of Bitzer et
 -- al., ePrint 2025/2259 (see agda-hqc `HQC.CompressionCounterexamples`).
@@ -127,42 +128,65 @@ private
   [∧] true y = sym (*-identityˡ _)
 
 ------------------------------------------------------------------------
--- Tuples of blocks
+-- Blocks, tuples and shell polynomials
 
-Tuple : List ℕ → Set
+-- A finite block: its points, listed, and the size (weight) of each.
+record Block : Set₁ where
+  field
+    Point : Set
+    points : List Point
+    size : Point → ℕ
+open Block public
+
+-- Binary words of length m, sized by Hamming weight.
+bits : ℕ → Block
+bits m = record { Point = Vector m ; points = vectors m ; size = weight }
+
+Tuple : List Block → Set
 Tuple [] = ⊤
-Tuple (m ∷ ms) = Vector m × Tuple ms
+Tuple (m ∷ ms) = Point m × Tuple ms
 
 tuples : ∀ ms → List (Tuple ms)
 tuples [] = tt ∷ []
-tuples (m ∷ ms) = concatMap (λ a → map (a ,_) (tuples ms)) (vectors m)
+tuples (m ∷ ms) = concatMap (λ a → map (a ,_) (tuples ms)) (points m)
 
--- Total weight.
+-- Total size.
 tweight : ∀ {ms} → Tuple ms → ℕ
 tweight {[]} _ = 0
-tweight {m ∷ ms} (a , v) = weight a N.+ tweight v
+tweight {m ∷ ms} (a , v) = size m a N.+ tweight v
 
 -- Success and failure weights of each block, as functions of the block.
-Decoders : List ℕ → Set c
+Decoders : List Block → Set c
 Decoders [] = U.⊤
-Decoders (m ∷ ms) = (Vector m → Outcome) × Decoders ms
+Decoders (m ∷ ms) = (Point m → Outcome) × Decoders ms
 
 outcomes : ∀ {ms} → Decoders ms → Tuple ms → List Outcome
 outcomes {[]} _ _ = []
 outcomes {m ∷ ms} (σ , σs) (a , v) = σ a ∷ outcomes σs v
 
 -- Shell sums Gᵢ(w) and Bᵢ(w).
-good bad : ∀ {m} → (Vector m → Outcome) → ℕ → Carrier
-good {m} σ w = total (λ a → [ weight a ≡ᵇ w ] * proj₁ (σ a)) (vectors m)
-bad {m} σ w = total (λ a → [ weight a ≡ᵇ w ] * proj₂ (σ a)) (vectors m)
+good bad : ∀ m → (Point m → Outcome) → ℕ → Carrier
+good m σ w = total (λ a → [ size m a ≡ᵇ w ] * proj₁ (σ a)) (points m)
+bad m σ w = total (λ a → [ size m a ≡ᵇ w ] * proj₂ (σ a)) (points m)
 
--- [z^W u^j] Πᵢ (Gᵢ(z) + u·Bᵢ(z)), one block at a time.
+-- A shell polynomial pair (G, B): G(w) and B(w) are the coefficients of z^w.
+Shell : Set c
+Shell = (ℕ → Carrier) × (ℕ → Carrier)
+
+-- [z^W u^j] Πᵢ (Gᵢ(z) + u·Bᵢ(z)), one factor at a time.
+shellLaw : List Shell → ℕ → ℕ → Carrier
+shellLaw [] W zero = [ 0 ≡ᵇ W ]
+shellLaw [] W (suc j) = 0#
+shellLaw ((G , B) ∷ ps) W zero = upto (λ w → G w * shellLaw ps (W ∸ w) zero) W
+shellLaw ((G , B) ∷ ps) W (suc j) =
+  upto (λ w → G w * shellLaw ps (W ∸ w) (suc j) + B w * shellLaw ps (W ∸ w) j) W
+
+pairs : ∀ ms → Decoders ms → List Shell
+pairs [] _ = []
+pairs (m ∷ ms) (σ , σs) = (good m σ , bad m σ) ∷ pairs ms σs
+
 shells : ∀ ms → Decoders ms → ℕ → ℕ → Carrier
-shells [] _ W zero = [ 0 ≡ᵇ W ]
-shells [] _ W (suc j) = 0#
-shells (m ∷ ms) (σ , σs) W zero = upto (λ w → good σ w * shells ms σs (W ∸ w) zero) W
-shells (m ∷ ms) (σ , σs) W (suc j) =
-  upto (λ w → good σ w * shells ms σs (W ∸ w) (suc j) + bad σ w * shells ms σs (W ∸ w) j) W
+shells ms σs = shellLaw (pairs ms σs)
 
 ------------------------------------------------------------------------
 -- The theorem
@@ -192,20 +216,20 @@ private
   step-total (s , f) T xs (suc j) = sym (trans (total-+ (λ x → s * T x (suc j)) (λ x → f * T x j) xs)
     (+-cong (total-* s (λ x → T x (suc j)) xs) (total-* f (λ x → T x j) xs)))
 
-  total-*′ : ∀ m (g : Vector m → Carrier) (k : Carrier) → total (λ a → g a * k) (vectors m) ≈ total g (vectors m) * k
-  total-*′ m g k = trans (total-cong (λ a → *-comm (g a) k) (vectors m)) (trans (total-* k g (vectors m)) (*-comm _ _))
+  total-*′ : ∀ m (g : Point m → Carrier) (k : Carrier) → total (λ a → g a * k) (points m) ≈ total g (points m) * k
+  total-*′ m g k = trans (total-cong (λ a → *-comm (g a) k) (points m)) (trans (total-* k g (points m)) (*-comm _ _))
 
   -- The shell recursion in terms of `step`.
   shells-step : ∀ m ms σ σs W j → shells (m ∷ ms) (σ , σs) W j
-    ≈ upto (λ w → total (λ a → [ weight a ≡ᵇ w ] * step (σ a) (shells ms σs (W ∸ w)) j) (vectors m)) W
+    ≈ upto (λ w → total (λ a → [ size m a ≡ᵇ w ] * step (σ a) (shells ms σs (W ∸ w)) j) (points m)) W
   shells-step m ms σ σs W zero = upto-cong (λ w → trans
-    (sym (total-*′ m (λ a → [ weight a ≡ᵇ w ] * proj₁ (σ a)) (shells ms σs (W ∸ w) zero)))
-    (total-cong (λ a → *-assoc _ _ _) (vectors m))) W
+    (sym (total-*′ m (λ a → [ size m a ≡ᵇ w ] * proj₁ (σ a)) (shells ms σs (W ∸ w) zero)))
+    (total-cong (λ a → *-assoc _ _ _) (points m))) W
   shells-step m ms σ σs W (suc j) = upto-cong (λ w → trans
-    (+-cong (sym (total-*′ m (λ a → [ weight a ≡ᵇ w ] * proj₁ (σ a)) (shells ms σs (W ∸ w) (suc j))))
-            (sym (total-*′ m (λ a → [ weight a ≡ᵇ w ] * proj₂ (σ a)) (shells ms σs (W ∸ w) j))))
-    (trans (sym (total-+ _ _ (vectors m)))
-      (total-cong (λ a → trans (+-cong (*-assoc _ _ _) (*-assoc _ _ _)) (sym (distribˡ _ _ _))) (vectors m)))) W
+    (+-cong (sym (total-*′ m (λ a → [ size m a ≡ᵇ w ] * proj₁ (σ a)) (shells ms σs (W ∸ w) (suc j))))
+            (sym (total-*′ m (λ a → [ size m a ≡ᵇ w ] * proj₂ (σ a)) (shells ms σs (W ∸ w) j))))
+    (trans (sym (total-+ _ _ (points m)))
+      (total-cong (λ a → trans (+-cong (*-assoc _ _ _) (*-assoc _ _ _)) (sym (distribˡ _ _ _))) (points m)))) W
 
 -- Σ_{|v| = W} Pr[exactly j blocks fail | v] = [z^W u^j] Πᵢ (Gᵢ + u·Bᵢ).
 block-shells : ∀ ms (σs : Decoders ms) W j →
@@ -213,32 +237,32 @@ block-shells : ∀ ms (σs : Decoders ms) W j →
 block-shells [] σs W zero = trans (+-identityʳ _) (*-identityʳ _)
 block-shells [] σs W (suc j) = trans (+-identityʳ _) (zeroʳ _)
 block-shells (m ∷ ms) (σ , σs) W j = begin
-  total (λ v → [ tweight v ≡ᵇ W ] * exactly (outcomes (σ , σs) v) j) (concatMap (λ a → map (a ,_) (tuples ms)) (vectors m))
-    ≈⟨ trans (total-concatMap _ _ (vectors m)) (total-cong (λ a → trans (total-map _ (a ,_) (tuples ms))
-         (total-cong (λ v → *-congˡ (exactly-step (σ a) (outcomes σs v) j)) (tuples ms))) (vectors m)) ⟩
-  total (λ a → total (λ v → [ weight a N.+ tweight v ≡ᵇ W ] * step (σ a) (exactly (outcomes σs v)) j) (tuples ms)) (vectors m)
-    ≈⟨ total-cong (λ a → inner a) (vectors m) ⟩
-  total (λ a → [ weight a ≤ᵇ W ] * step (σ a) (shells ms σs (W ∸ weight a)) j) (vectors m)
-    ≈⟨ total-cong (λ a → sym (pick (weight a) W (λ w → step (σ a) (shells ms σs (W ∸ w)) j))) (vectors m) ⟩
-  total (λ a → upto (λ w → [ weight a ≡ᵇ w ] * step (σ a) (shells ms σs (W ∸ w)) j) W) (vectors m)
-    ≈⟨ total-upto _ (vectors m) W ⟩
-  upto (λ w → total (λ a → [ weight a ≡ᵇ w ] * step (σ a) (shells ms σs (W ∸ w)) j) (vectors m)) W
+  total (λ v → [ tweight {m ∷ ms} v ≡ᵇ W ] * exactly (outcomes {m ∷ ms} (σ , σs) v) j) (concatMap (λ a → map (a ,_) (tuples ms)) (points m))
+    ≈⟨ trans (total-concatMap _ _ (points m)) (total-cong (λ a → trans (total-map _ (a ,_) (tuples ms))
+         (total-cong (λ v → *-congˡ (exactly-step (σ a) (outcomes σs v) j)) (tuples ms))) (points m)) ⟩
+  total (λ a → total (λ v → [ size m a N.+ tweight {ms} v ≡ᵇ W ] * step (σ a) (exactly (outcomes σs v)) j) (tuples ms)) (points m)
+    ≈⟨ total-cong (λ a → inner a) (points m) ⟩
+  total (λ a → [ size m a ≤ᵇ W ] * step (σ a) (shells ms σs (W ∸ size m a)) j) (points m)
+    ≈⟨ total-cong (λ a → sym (pick (size m a) W (λ w → step (σ a) (shells ms σs (W ∸ w)) j))) (points m) ⟩
+  total (λ a → upto (λ w → [ size m a ≡ᵇ w ] * step (σ a) (shells ms σs (W ∸ w)) j) W) (points m)
+    ≈⟨ total-upto _ (points m) W ⟩
+  upto (λ w → total (λ a → [ size m a ≡ᵇ w ] * step (σ a) (shells ms σs (W ∸ w)) j) (points m)) W
     ≈⟨ sym (shells-step m ms σ σs W j) ⟩
   shells (m ∷ ms) (σ , σs) W j ∎
   where
-  inner : ∀ a → total (λ v → [ weight a N.+ tweight v ≡ᵇ W ] * step (σ a) (exactly (outcomes σs v)) j) (tuples ms)
-              ≈ [ weight a ≤ᵇ W ] * step (σ a) (shells ms σs (W ∸ weight a)) j
+  inner : ∀ a → total (λ v → [ size m a N.+ tweight {ms} v ≡ᵇ W ] * step (σ a) (exactly (outcomes σs v)) j) (tuples ms)
+              ≈ [ size m a ≤ᵇ W ] * step (σ a) (shells ms σs (W ∸ size m a)) j
   inner a = begin
-    total (λ v → [ weight a N.+ tweight v ≡ᵇ W ] * step (σ a) (exactly (outcomes σs v)) j) (tuples ms)
-      ≈⟨ total-cong (λ v → trans (*-congʳ (trans (E.subst (λ b → [ weight a N.+ tweight v ≡ᵇ W ] ≈ [ b ]) (split (weight a) (tweight v) W) refl)
+    total (λ v → [ size m a N.+ tweight {ms} v ≡ᵇ W ] * step (σ a) (exactly (outcomes σs v)) j) (tuples ms)
+      ≈⟨ total-cong (λ v → trans (*-congʳ (trans (E.subst (λ b → [ size m a N.+ tweight {ms} v ≡ᵇ W ] ≈ [ b ]) (split (size m a) (tweight {ms} v) W) refl)
                                                 ([∧] _ _))) (trans (*-assoc _ _ _) (*-congˡ (sym (step-* (σ a) _ _ j))))) (tuples ms) ⟩
-    total (λ v → [ weight a ≤ᵇ W ] * step (σ a) (λ i → [ tweight v ≡ᵇ W ∸ weight a ] * exactly (outcomes σs v) i) j) (tuples ms)
+    total (λ v → [ size m a ≤ᵇ W ] * step (σ a) (λ i → [ tweight {ms} v ≡ᵇ W ∸ size m a ] * exactly (outcomes σs v) i) j) (tuples ms)
       ≈⟨ total-* _ _ (tuples ms) ⟩
-    [ weight a ≤ᵇ W ] * total (λ v → step (σ a) (λ i → [ tweight v ≡ᵇ W ∸ weight a ] * exactly (outcomes σs v) i) j) (tuples ms)
-      ≈⟨ *-congˡ (sym (step-total (σ a) (λ v i → [ tweight v ≡ᵇ W ∸ weight a ] * exactly (outcomes σs v) i) (tuples ms) j)) ⟩
-    [ weight a ≤ᵇ W ] * step (σ a) (λ i → total (λ v → [ tweight v ≡ᵇ W ∸ weight a ] * exactly (outcomes σs v) i) (tuples ms)) j
-      ≈⟨ *-congˡ (step-cong (σ a) (λ i → block-shells ms σs (W ∸ weight a) i) j) ⟩
-    [ weight a ≤ᵇ W ] * step (σ a) (shells ms σs (W ∸ weight a)) j ∎
+    [ size m a ≤ᵇ W ] * total (λ v → step (σ a) (λ i → [ tweight {ms} v ≡ᵇ W ∸ size m a ] * exactly (outcomes σs v) i) j) (tuples ms)
+      ≈⟨ *-congˡ (sym (step-total (σ a) (λ v i → [ tweight {ms} v ≡ᵇ W ∸ size m a ] * exactly (outcomes σs v) i) (tuples ms) j)) ⟩
+    [ size m a ≤ᵇ W ] * step (σ a) (λ i → total (λ v → [ tweight {ms} v ≡ᵇ W ∸ size m a ] * exactly (outcomes σs v) i) (tuples ms)) j
+      ≈⟨ *-congˡ (step-cong (σ a) (λ i → block-shells ms σs (W ∸ size m a) i) j) ⟩
+    [ size m a ≤ᵇ W ] * step (σ a) (shells ms σs (W ∸ size m a)) j ∎
 
 -- Σ_{j ≤ t} T(j).
 sumTo : (ℕ → Carrier) → ℕ → Carrier
@@ -247,7 +271,7 @@ sumTo T (suc t) = sumTo T t + T (suc t)
 
 -- Summed over j ≤ t: Σ_{|v| = W} Pr[at most t blocks fail | v].
 block-at-most : ∀ ms (σs : Decoders ms) W t →
-  total (λ v → [ tweight v ≡ᵇ W ] * atMost (outcomes σs v) t) (tuples ms) ≈ sumTo (shells ms σs W) t
+  total (λ v → [ tweight {ms} v ≡ᵇ W ] * atMost (outcomes σs v) t) (tuples ms) ≈ sumTo (shells ms σs W) t
 block-at-most ms σs W zero = block-shells ms σs W zero
 block-at-most ms σs W (suc t) = trans (total-cong (λ v → distribˡ _ _ _) (tuples ms))
   (trans (total-+ _ _ (tuples ms)) (+-cong (block-at-most ms σs W t) (block-shells ms σs W (suc t))))

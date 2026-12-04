@@ -24,15 +24,15 @@ decode v = if v (Data.Fin.Base.suc Data.Fin.Base.zero) then (0 , 1) else (1 , 0)
 always : Vector 1 → ℕ Data.Product.Base.× ℕ
 always _ = (1 , 0)
 
-lengths : List ℕ
-lengths = 2 ∷ 2 ∷ 2 ∷ 1 ∷ []
+lengths : List Block
+lengths = bits 2 ∷ bits 2 ∷ bits 2 ∷ bits 1 ∷ []
 
 decoders : Decoders lengths
 decoders = decode , decode , decode , always , _
 
 -- Words of weight W with at most one failing block, counted directly.
 direct : ℕ → ℕ
-direct W = count (λ v → (tweight v ≡ᵇ W) ∧ (failures v ≤ᵇ 1)) (tuples lengths)
+direct W = count (λ v → (tweight {lengths} v ≡ᵇ W) ∧ (failures v ≤ᵇ 1)) (tuples lengths)
   where
   failures : Tuple lengths → ℕ
   failures (a , b , c , d , _) = Data.Product.Base.proj₂ (decode a) + Data.Product.Base.proj₂ (decode b) + Data.Product.Base.proj₂ (decode c)
