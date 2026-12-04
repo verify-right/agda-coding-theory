@@ -15,7 +15,9 @@
 -- Walsh transforms (`l1-walsh`):
 --   (Σ_x |P(x) − Q(x)|)² ≤ Σ_u (P̂(u) − Q̂(u))².
 -- For probability distributions the left side is 4·TV(P, Q)², and P̂(u)
--- is the character E_P[(−1)^(u·x)].
+-- is the character E_P[(−1)^(u·x)]. With f the indicator of an event A,
+-- Parseval expands its probability: Σ_u 1̂_A(u)·P̂(u) = 2ⁿ·P(A)
+-- (`event-walsh`).
 --
 -- Reference: R. O'Donnell, Analysis of Boolean Functions (2014), §1.4,
 -- Plancherel's theorem, stated there for the normalized transform.
@@ -171,3 +173,16 @@ hat-sub n f g u = trans (total-cong n (λ x → split (ε (dot u x)) (f x) (g x)
   split = solve-∀
   finish : ∀ a c → a + ℤ.-[1+ 0 ] * c ≡ a - c
   finish = solve-∀
+
+-- Probability of an event A by its Walsh expansion:
+-- Σ_u 1̂_A(u)·P̂(u) = 2ⁿ·P(A), with P(A) = Σ_{x ∈ A} P(x).
+indicator : ∀ {n} → (Word n → Bool) → Word n → ℤ
+indicator A x = if A x then + 1 else 0ℤ
+
+event-walsh : ∀ n (A : Word n → Bool) (P : Word n → ℤ) → Ext P →
+  total n (λ u → hat (indicator A) u * hat P u) ≡ + (2 ^ n) * total n (λ x → if A x then P x else 0ℤ)
+event-walsh n A P eP = trans (parseval n (indicator A) P eP) (cong (+ (2 ^ n) *_) (total-cong n (λ x → mask (A x) (P x))))
+  where
+  mask : ∀ b p → (if b then + 1 else 0ℤ) * p ≡ (if b then p else 0ℤ)
+  mask false p = refl
+  mask true p = ZP.*-identityˡ p
