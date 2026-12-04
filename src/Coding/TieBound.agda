@@ -20,6 +20,10 @@
 -- inequality (Σ m·a_m)(Σ a_m/m) ≥ (Σ a_m)² with the optimal multiplier
 -- fixed in advance. Equality needs F = U, T = K and every tied pattern
 -- with exactly m = (z + K)/z nearest codewords.
+--
+-- `halves`: 2·(C − S) ≤ 2F + T, since a pattern tied with k others fails
+-- with probability k/(k + 1) ≤ k/2 (`half-share`). This is the bound
+-- 254·N_{w,1} + 127·M_{w,1} of the same proof.
 module Coding.TieBound where
 
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc)
@@ -36,12 +40,17 @@ data Outcome : Set where
   lost : Outcome
   tied : ℕ → Outcome
 
--- ℕ as ℚ.
+-- ℕ as ℚ, by repeated addition of 1.
 ⟦_⟧ : ℕ → ℚ
-⟦ n ⟧ = + n / 1
+⟦ zero ⟧ = 0ℚ
+⟦ suc n ⟧ = 1ℚ + ⟦ n ⟧
+
+nonnegative : ∀ n → 0ℚ ≤ ⟦ n ⟧
+nonnegative zero = QP.≤-refl
+nonnegative (suc n) = QP.≤-trans (QP.<⇒≤ (QP.positive⁻¹ 1ℚ)) (subst (_≤ 1ℚ + ⟦ n ⟧) (QP.+-identityʳ 1ℚ) (QP.+-monoʳ-≤ 1ℚ (nonnegative n)))
 
 positive : ∀ k → ℚ.Positive ⟦ suc k ⟧
-positive k = QP.normalize-pos (suc k) 1
+positive k = ℚ.positive (QP.<-≤-trans (QP.positive⁻¹ 1ℚ) (subst (_≤ 1ℚ + ⟦ k ⟧) (QP.+-identityʳ 1ℚ) (QP.+-monoʳ-≤ 1ℚ (nonnegative k))))
 
 -- 1/(k + 1).
 inverse : ℕ → ℚ
@@ -198,3 +207,65 @@ guarded-positive os U K F≤U T≤K U≤C 0≤K a>0 =
   a = z + K
   reorder : ∀ a s → a * a * s ≡ a * s * a
   reorder = solve-∀
+
+------------------------------------------------------------------------
+-- The bound F + T/2.
+
+-- A pattern tied with k other codewords fails with probability
+-- k/(k + 1) ≤ k/2:  2·(1 − 1/(k + 1)) ≤ k.
+half-share : ∀ k → two * (1ℚ - inverse k) ≤ ⟦ k ⟧
+half-share k = subst (two * (1ℚ - i) ≤_) (equation (QP.*-inverseʳ m ⦃ QP.pos⇒nonZero m ⦃ positive k ⦄ ⦄))
+  (grow (two * (1ℚ - i)) (square-like k))
+  where
+  m = ⟦ suc k ⟧
+  i = inverse k
+  x = ⟦ k ⟧
+  i≥0 : 0ℚ ≤ i
+  i≥0 = QP.nonNegative⁻¹ i ⦃ QP.pos⇒nonNeg i ⦃ QP.1/pos⇒pos m ⦃ positive k ⦄ ⦄ ⦄
+  -- k(k − 1)·i ≥ 0 for natural k.
+  square-like : ∀ k → 0ℚ ≤ ⟦ k ⟧ * (⟦ k ⟧ - 1ℚ) * i
+  square-like zero = QP.≤-reflexive (sym (zero-left (0ℚ - 1ℚ) i))
+    where
+    zero-left : ∀ a b → 0ℚ * a * b ≡ 0ℚ
+    zero-left = solve-∀
+  square-like (suc j) = subst (λ t → 0ℚ ≤ ⟦ suc j ⟧ * t * i) (sym (pred-of ⟦ j ⟧))
+    (product (product (nonnegative (suc j)) (nonnegative j)) i≥0)
+    where
+    pred-of : ∀ x → (1ℚ + x) - 1ℚ ≡ x
+    pred-of = solve-∀
+  -- 2(1 − i) + k(k − 1)i = k + (k − 2)((1 + k)i − 1), and (1 + k)i = 1.
+  equation : (1ℚ + x) * i ≡ 1ℚ → two * (1ℚ - i) + x * (x - 1ℚ) * i ≡ x
+  equation e = trans (identity x i) (trans (cong (λ u → x + (x - two) * (u - 1ℚ)) e) (tidy x))
+    where
+    identity : ∀ x i → (1ℚ + 1ℚ) * (1ℚ - i) + x * (x - 1ℚ) * i ≡ x + (x - (1ℚ + 1ℚ)) * ((1ℚ + x) * i - 1ℚ)
+    identity = solve-∀
+    tidy : ∀ x → x + (x - (1ℚ + 1ℚ)) * (1ℚ - 1ℚ) ≡ x
+    tidy = solve-∀
+
+-- 2·(C − S) ≤ 2F + T: expected failures are at most F + T/2.
+halves : ∀ os → two * failures os ≤ two * losses os + others os
+halves os = subst (_≤ two * losses os + others os) (sym (split-failures os)) (go os)
+  where
+  shares : List Outcome → ℚ
+  shares [] = 0ℚ
+  shares (o ∷ os) = two * (1ℚ - success o) + shares os
+  split-failures : ∀ os → two * failures os ≡ shares os
+  split-failures [] = solve-zero
+    where
+    solve-zero : two * (0ℚ - 0ℚ) ≡ 0ℚ
+    solve-zero = refl
+  split-failures (o ∷ os) = trans (step (size os) (successes os) (success o)) (cong (λ r → two * (1ℚ - success o) + r) (split-failures os))
+    where
+    step : ∀ c s v → (1ℚ + 1ℚ) * ((1ℚ + c) - (v + s)) ≡ (1ℚ + 1ℚ) * (1ℚ - v) + (1ℚ + 1ℚ) * (c - s)
+    step = solve-∀
+  go : ∀ os → shares os ≤ two * losses os + others os
+  go [] = QP.≤-refl
+  go (lost ∷ os) = subst (two * (1ℚ - 0ℚ) + shares os ≤_) (lost-step (losses os) (others os)) (QP.+-monoʳ-≤ (two * (1ℚ - 0ℚ)) (go os))
+    where
+    lost-step : ∀ f t → (1ℚ + 1ℚ) * (1ℚ - 0ℚ) + ((1ℚ + 1ℚ) * f + t) ≡ (1ℚ + 1ℚ) * (1ℚ + f) + t
+    lost-step = solve-∀
+  go (tied k ∷ os) = subst (two * (1ℚ - inverse k) + shares os ≤_) (tied-step ⟦ k ⟧ (losses os) (others os))
+    (QP.+-mono-≤ (half-share k) (go os))
+    where
+    tied-step : ∀ x f t → x + ((1ℚ + 1ℚ) * f + t) ≡ (1ℚ + 1ℚ) * f + (((1ℚ + x) - 1ℚ) + t)
+    tied-step = solve-∀
