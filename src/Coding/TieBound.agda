@@ -127,9 +127,8 @@ tangent a z k =
   identity : ∀ a z m i → a * a * i ≡ (+ 2 / 1 * a * z - m * z * z) * (m * i) + (a - m * z) * (a - m * z) * i
   identity = solve-∀
 
-private
-  two : ℚ
-  two = + 2 / 1
+two : ℚ
+two = + 2 / 1
 
 -- Summed over the tied patterns, with A = ties and T = others:
 --   2az·A − z²·(A + T) ≤ a²·S.
@@ -269,3 +268,14 @@ halves os = subst (_≤ two * losses os + others os) (sym (split-failures os)) (
     where
     tied-step : ∀ x f t → x + ((1ℚ + 1ℚ) * f + t) ≡ (1ℚ + 1ℚ) * f + (((1ℚ + x) - 1ℚ) + t)
     tied-step = solve-∀
+
+------------------------------------------------------------------------
+-- The embedding ℕ → ℚ.
+
+⟦+⟧ : ∀ a b → ⟦ a ℕ.+ b ⟧ ≡ ⟦ a ⟧ + ⟦ b ⟧
+⟦+⟧ zero b = sym (QP.+-identityˡ ⟦ b ⟧)
+⟦+⟧ (suc a) b = trans (cong (λ q → 1ℚ + q) (⟦+⟧ a b)) (sym (QP.+-assoc 1ℚ ⟦ a ⟧ ⟦ b ⟧))
+
+⟦≤⟧ : ∀ {a b} → a ℕ.≤ b → ⟦ a ⟧ ≤ ⟦ b ⟧
+⟦≤⟧ {zero} {b} _ = nonnegative b
+⟦≤⟧ {suc a} {suc b} (ℕ.s≤s h) = QP.+-monoʳ-≤ 1ℚ (⟦≤⟧ h)
