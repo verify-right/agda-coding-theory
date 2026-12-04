@@ -125,6 +125,27 @@ Taken coefficientwise in $w$, this is the division-free identity $2^k\sum_wN(A,y
 
 [Parseval.agda](src/Coding/Parseval.agda) proves Parseval's identity for the Walsh–Hadamard transform $\hat f(u)=\sum_x(-1)^{u\cdot x}f(x)$ over $\mathbb Z$: $\sum_u\hat f(u)\hat g(u)=2^n\sum_xf(x)g(x)$ (`parseval`; O'Donnell, *Analysis of Boolean Functions*, §1.4, in normalized form). The proof reuses `orthogonality` and sums against $[x\oplus y=0]$ (`delta`). With Cauchy–Schwarz, $(\sum_x b(x))^2\le2^n\sum_xb(x)^2$ (`cauchy-schwarz`), it bounds the L1 distance of two measures by their transforms: $(\sum_x|P(x)-Q(x)|)^2\le\sum_u(\hat P(u)-\hat Q(u))^2$ (`l1-walsh`, `hat-sub`). For probability distributions the left side is $4\,\mathrm{TV}(P,Q)^2$ and $\hat P(u)=\mathbb E_P(-1)^{u\cdot x}$. With $f$ the indicator of an event $A$, Parseval expands its probability: $\sum_u\hat 1_A(u)\hat P(u)=2^nP(A)$ (`event-walsh`). [Examples/Parseval.agda](src/Coding/Examples/Parseval.agda) evaluates both sides for two measures on $\mathbb F_2^2$.
 
+## Fixed-count erasure selection
+
+[ErasureSelection.agda](src/Coding/ErasureSelection.agda): $n$ positions with distinct keys and error flags. The $\epsilon$ positions with the smallest keys are erased (`kept`), and $K$ counts the kept errors. Let $A(\theta)$ and $C(\theta)$ count the errors and the correct positions with key at least $\theta$.
+
+| Agda | Mathematical content |
+|---|---|
+| `Keys.kept-count` | Exactly $n-\epsilon$ positions are kept. The ranks of distinct keys form a bijection onto $\{0,\dots,n-1\}$, by the counting pigeonhole principle of agda-probability `Probability.Finite`. |
+| `Keys.witness` | If $r\le A(\theta)$ and $C(\theta)+r\le n-\epsilon$ for some $\theta$, then $r\le K$. |
+| `Keys.exact` | At the smallest kept key, $K=A(\theta)$ and $K+C(\theta)=n-\epsilon$. |
+| `compare` | If every threshold sees at least as many errors and at most as many correct positions, then $K$ does not decrease. |
+
+[PartitionErasures.agda](src/Coding/PartitionErasures.agda) applies this to the partition-based errors-and-erasures decoder of [ePrint 2026/656](https://eprint.iacr.org/2026/656), Section 4.3. A position's state is (wrong?, reliability α). The key is $\alpha n+i$, so ties are broken by position. The outer decoder fails when more than $t$ kept positions are wrong (`fails`). States are ordered from best to worst (`_⊑_`, the paper's order (6)).
+
+| Agda | Mathematical content |
+|---|---|
+| `kept-errors-mono` | Worse states in the product order keep at least as many wrong positions (the paper's Lemma 4). |
+| `thresholds` | On this total order, dominance of the state laws follows from the threshold inequalities (the form checked in the paper's Lemma 5). |
+| `dfr-dominated` | For independent positions, replacing each state law by a dominating one cannot decrease the failure probability (the paper's Proposition 6). The proof is the hybrid argument of agda-probability `Probability.Dominance`. The state laws are natural-number weights, so they are nonnegative. In the paper this needs a condition on the inner failure bound $\bar P_{\mathrm{in}}$ of its Theorem 2. |
+
+[Examples/PartitionErasures.agda](src/Coding/Examples/PartitionErasures.agda) computes the kept errors for three positions with one erasure by `refl`.
+
 ## Provenance
 
 | Module | Source | Change |
