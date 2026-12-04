@@ -20,6 +20,15 @@
 -- Conditioning is on the whole tuple of blocks: block failures are
 -- independent given the blocks, not given only the total weight.
 --
+-- `shellLaw-compose` writes the coefficient as Σ over size compositions
+-- w₁ + … + w_k = W of Pr[exactly j failures] for independent blocks with
+-- success and failure weights (Gᵢ(wᵢ), Bᵢ(wᵢ)). So `atMost-improve` applies
+-- to each composition: `Bounds.shell-improve` shows that replacing (G, B)
+-- by (G − d, B + d), d ≥ 0, in any factor does not increase the at-most-t
+-- coefficient. In particular, if Aᵢ(w) ≥ Bᵢ(w) bounds the failure count of
+-- each shell, then (C(mᵢ, w) − Aᵢ(w), Aᵢ(w)) gives a lower bound on
+-- Pr[at most t failures], as long as these weights are nonnegative.
+--
 -- This is the corrected form of Proposition 2 and Theorem 1 of Bitzer et
 -- al., ePrint 2025/2259 (see agda-hqc `HQC.CompressionCounterexamples`).
 open import Algebra.Bundles using (CommutativeSemiring)
@@ -35,7 +44,9 @@ import Data.Unit.Polymorphic as U
 open import Relation.Binary.PropositionalEquality as E using (_≡_)
 import Relation.Binary.Reasoning.Setoid as Reasoning
 open import Probability.FixedWeight using (Vector; weight; vectors)
-open import Probability.FailureCount R using (Outcome; exactly; atMost)
+open import Probability.FailureCount R as FC using (Outcome; exactly; atMost)
+open import Probability.Order R using (Ordered)
+open import Level using (_⊔_)
 
 open Reasoning setoid
 
@@ -93,17 +104,21 @@ private
   upto-zero h zero = h 0
   upto-zero h (suc W) = trans (+-cong (h 0) (upto-zero (λ w → h (suc w)) W)) (+-identityˡ 0#)
 
+  upto-+ : ∀ f g W → upto (λ w → f w + g w) W ≈ upto f W + upto g W
+  upto-+ f g zero = refl
+  upto-+ f g (suc W) = trans (+-congˡ (upto-+ (λ w → f (suc w)) (λ w → g (suc w)) W))
+    (trans (+-assoc _ _ _) (trans (+-congˡ (trans (sym (+-assoc _ _ _)) (trans (+-congʳ (+-comm _ _)) (+-assoc _ _ _))))
+      (sym (+-assoc _ _ _))))
+
+  upto-* : ∀ k f W → upto (λ w → k * f w) W ≈ k * upto f W
+  upto-* k f zero = refl
+  upto-* k f (suc W) = trans (+-congˡ (upto-* k (λ w → f (suc w)) W)) (sym (distribˡ k _ _))
+
   -- Σ_x Σ_w = Σ_w Σ_x.
   total-upto : ∀ {A : Set} (G : A → ℕ → Carrier) xs W →
     total (λ x → upto (G x) W) xs ≈ upto (λ w → total (λ x → G x w) xs) W
   total-upto G [] W = sym (upto-zero (λ w → refl) W)
   total-upto G (x ∷ xs) W = trans (+-congˡ (total-upto G xs W)) (sym (upto-+ (G x) _ W))
-    where
-    upto-+ : ∀ f g W → upto (λ w → f w + g w) W ≈ upto f W + upto g W
-    upto-+ f g zero = refl
-    upto-+ f g (suc W) = trans (+-congˡ (upto-+ (λ w → f (suc w)) (λ w → g (suc w)) W))
-      (trans (+-assoc _ _ _) (trans (+-congˡ (trans (sym (+-assoc _ _ _)) (trans (+-congʳ (+-comm _ _)) (+-assoc _ _ _))))
-        (sym (+-assoc _ _ _))))
 
   ≤ᵇ-suc : ∀ k W → (suc k ≤ᵇ suc W) ≡ (k ≤ᵇ W)
   ≤ᵇ-suc zero W = E.refl
@@ -275,3 +290,88 @@ block-at-most : ∀ ms (σs : Decoders ms) W t →
 block-at-most ms σs W zero = block-shells ms σs W zero
 block-at-most ms σs W (suc t) = trans (total-cong (λ v → distribˡ _ _ _) (tuples ms))
   (trans (total-+ _ _ (tuples ms)) (+-cong (block-at-most ms σs W t) (block-shells ms σs W (suc t))))
+
+------------------------------------------------------------------------
+-- The shell law as a sum over size compositions
+
+-- Σ_{w₁ + … + w_k = W} F((G₁(w₁), B₁(w₁)), …, (G_k(w_k), B_k(w_k))).
+compose : List Shell → ℕ → (List Outcome → Carrier) → Carrier
+compose [] W F = [ 0 ≡ᵇ W ] * F []
+compose ((G , B) ∷ ps) W F = upto (λ w → compose ps (W ∸ w) (λ os → F ((G w , B w) ∷ os))) W
+
+private
+  compose-cong : ∀ ps W {F F′} → (∀ os → F os ≈ F′ os) → compose ps W F ≈ compose ps W F′
+  compose-cong [] W h = *-congˡ (h [])
+  compose-cong ((G , B) ∷ ps) W h = upto-cong (λ w → compose-cong ps (W ∸ w) (λ os → h _)) W
+
+  compose-+ : ∀ ps W F F′ → compose ps W (λ os → F os + F′ os) ≈ compose ps W F + compose ps W F′
+  compose-+ [] W F F′ = distribˡ _ _ _
+  compose-+ ((G , B) ∷ ps) W F F′ = trans (upto-cong (λ w → compose-+ ps (W ∸ w) _ _) W) (upto-+ _ _ W)
+
+  compose-* : ∀ ps W k F → compose ps W (λ os → k * F os) ≈ k * compose ps W F
+  compose-* [] W k F = x∙yz≈y∙xz _ k _
+    where open import Algebra.Properties.CommutativeSemigroup *-commutativeSemigroup using (x∙yz≈y∙xz)
+  compose-* ((G , B) ∷ ps) W k F = trans (upto-cong (λ w → compose-* ps (W ∸ w) k _) W) (upto-* k _ W)
+
+  compose-step : ∀ ps W o (T : List Outcome → ℕ → Carrier) j →
+    compose ps W (λ os → step o (T os) j) ≈ step o (λ i → compose ps W (λ os → T os i)) j
+  compose-step ps W (s , f) T zero = compose-* ps W s _
+  compose-step ps W (s , f) T (suc j) = trans (compose-+ ps W _ _) (+-cong (compose-* ps W s _) (compose-* ps W f _))
+
+  shellLaw-step : ∀ G B ps W j → shellLaw ((G , B) ∷ ps) W j ≈ upto (λ w → step (G w , B w) (shellLaw ps (W ∸ w)) j) W
+  shellLaw-step G B ps W zero = refl
+  shellLaw-step G B ps W (suc j) = refl
+
+-- [z^W u^j] Πᵢ (Gᵢ + u·Bᵢ) = Σ_{w₁ + … + w_k = W} Pr[exactly j failures] for
+-- independent blocks with success and failure weights (Gᵢ(wᵢ), Bᵢ(wᵢ)).
+shellLaw-compose : ∀ ps W j → shellLaw ps W j ≈ compose ps W (λ os → exactly os j)
+shellLaw-compose [] W zero = sym (*-identityʳ _)
+shellLaw-compose [] W (suc j) = sym (zeroʳ _)
+shellLaw-compose ((G , B) ∷ ps) W j = trans (shellLaw-step G B ps W j) (upto-cong (λ w → sym (trans
+  (compose-cong ps (W ∸ w) (λ os → exactly-step (G w , B w) os j))
+  (trans (compose-step ps (W ∸ w) (G w , B w) (λ os → exactly os) j)
+         (step-cong (G w , B w) (λ i → sym (shellLaw-compose ps (W ∸ w) i)) j)))) W)
+
+sumTo-compose : ∀ ps W t → sumTo (shellLaw ps W) t ≈ compose ps W (λ os → atMost os t)
+sumTo-compose ps W zero = shellLaw-compose ps W zero
+sumTo-compose ps W (suc t) = trans (+-cong (sumTo-compose ps W t) (shellLaw-compose ps W (suc t)))
+  (sym (compose-+ ps W (λ os → atMost os t) (λ os → exactly os (suc t))))
+
+------------------------------------------------------------------------
+-- Monotonicity in the shell polynomials
+
+module Bounds {ℓ′} (O : Ordered ℓ′) where
+  open Ordered O
+  open FC.Bounds O using (Improves; _∷_; Nonnegative; atMost-improve)
+
+  NonnegShells : List Shell → Set ℓ′
+  NonnegShells [] = U.⊤
+  NonnegShells ((G , B) ∷ ps) = (∀ w → 0# ≤ G w) × (∀ w → 0# ≤ B w) × NonnegShells ps
+
+  -- One shell pair improved: (G, B + d) ↦ (G + d, B) with d ≥ 0.
+  data ShellImproves : List Shell → List Shell → Set (c ⊔ ℓ ⊔ ℓ′) where
+    []  : ShellImproves [] []
+    _∷_ : ∀ {G B d : ℕ → Carrier} {ps ps′} → (∀ w → 0# ≤ d w) → ShellImproves ps ps′ →
+          ShellImproves ((G , λ w → B w + d w) ∷ ps) (((λ w → G w + d w) , B) ∷ ps′)
+
+  private
+    indicator-nonneg : ∀ b → 0# ≤ [ b ]
+    indicator-nonneg true = 0≤1
+    indicator-nonneg false = ≤-reflexive refl
+
+    upto-mono : ∀ {f g} → (∀ w → f w ≤ g w) → ∀ W → upto f W ≤ upto g W
+    upto-mono h zero = h 0
+    upto-mono h (suc W) = +-mono (h 0) (upto-mono (λ w → h (suc w)) W)
+
+    compose-rel : ∀ {ps ps′} → ShellImproves ps ps′ → NonnegShells ps → NonnegShells ps′ → ∀ W {F F′} →
+      (∀ {os os′} → Improves os os′ → Nonnegative os → Nonnegative os′ → F os ≤ F′ os′) →
+      compose ps W F ≤ compose ps′ W F′
+    compose-rel [] _ _ W h = *-mono-nonneg (indicator-nonneg (0 ≡ᵇ W)) (h Improves.[] _ _)
+    compose-rel (d≥0 ∷ imp) (G≥0 , Bd≥0 , nn) (Gd≥0 , B≥0 , nn′) W h = upto-mono (λ w →
+      compose-rel imp nn nn′ (W ∸ w) (λ i n n′ → h (d≥0 w ∷ i) (G≥0 w , Bd≥0 w , n) (Gd≥0 w , B≥0 w , n′))) W
+
+  -- Improving the shell pairs does not decrease [z^W] Σ_{j ≤ t} [u^j] Πᵢ (Gᵢ + u·Bᵢ).
+  shell-improve : ∀ {ps ps′} → ShellImproves ps ps′ → NonnegShells ps → NonnegShells ps′ →
+    ∀ W t → sumTo (shellLaw ps W) t ≤ sumTo (shellLaw ps′ W) t
+  shell-improve {ps} {ps′} imp nn nn′ W t = ≤-trans (≤-reflexive (sumTo-compose ps W t))
+    (≤-trans (compose-rel imp nn nn′ W (λ i n n′ → atMost-improve i n n′ t)) (≤-reflexive (sym (sumTo-compose ps′ W t))))
