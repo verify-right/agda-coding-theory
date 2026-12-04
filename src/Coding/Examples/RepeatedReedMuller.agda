@@ -26,6 +26,12 @@
 -- the paper's Appendix D.1 and are not formalized here. Given them, the
 -- printed bound at s = 3, w = 169 is false.
 --   * `negative`: at s = 1, w = 53 the printed E is negative.
+--   * `below-chung-erdos`, `below-chung-erdos-52`: at s = 3, w = 169 and
+--     s = 1, w = 52 the printed case applies, E ≥ 0, and E < U²/(U + 2P)
+--     with P = 32004·N₂. `Coding.ChungErdos.chung-erdos` gives
+--     U² ≤ F·(U + 2P) ≤ (expected failures)·(U + 2P) for any code, so
+--     given the same count identities the printed bound is false at both
+--     points (E/C = 0.0947 against 0.6608, and 0.1089 against 0.7985).
 module Coding.Examples.RepeatedReedMuller where
 
 open import Data.Nat.Base
@@ -97,3 +103,24 @@ module At-53 = Counts 1 53
 
 negative : ((At-53.C <ᵇ At-53.U) ∧ (At-53.y <ᵇ At-53.K) ∧ (At-53.C * (At-53.K ∸ At-53.y) <ᵇ At-53.y * At-53.y)) ≡ true
 negative = refl
+
+-- Chung–Erdős: with Q = U + 2·32004·N₂ and E = C − y²/(K − y),
+-- E·Q < U² ⇔ (C·(K − y) − y²)·Q < U²·(K − y); y² ≤ C·(K − y) says E ≥ 0.
+module Second (s w : ℕ) where
+  open Counts s w public
+  Q : ℕ
+  Q = U + 2 * (32004 * N₂)
+
+  check : Bool
+  check = (N₁ <ᵇ C) ∧ (2 * C <ᵇ 2 * U + K) ∧ (C <ᵇ U) ∧ (y <ᵇ K)
+        ∧ (y * y ≤ᵇ C * (K ∸ y)) ∧ ((C * (K ∸ y) ∸ y * y) * Q <ᵇ U * U * (K ∸ y))
+
+below-chung-erdos : Second.check 3 169 ≡ true
+below-chung-erdos = refl
+
+below-chung-erdos-52 : Second.check 1 52 ≡ true
+below-chung-erdos-52 = refl
+
+-- Control: at s = 3, w = 166 the second printed case does not apply (U < C).
+control-166 : Second.check 3 166 ≡ false
+control-166 = refl
