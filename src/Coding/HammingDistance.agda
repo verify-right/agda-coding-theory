@@ -5,12 +5,15 @@ open import Relation.Binary.Definitions using (DecidableEquality)
 module Coding.HammingDistance {a} {A : Set a} (_≟_ : DecidableEquality A) where
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.Product.Base using (_×_; _,_)
+open import Function.Base using (_∘_)
+open import Relation.Nullary.Decidable using (Dec)
 import Data.Nat.Properties as N
 import Algebra.Properties.CommutativeSemigroup N.+-commutativeSemigroup as Plus
 open import Data.Vec.Base using (Vec; []; _∷_; replicate)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary.Decidable using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; trans; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; trans; sym; subst)
 
 -- 0 if the symbols agree, 1 otherwise.
 miss : A → A → ℕ
@@ -84,3 +87,51 @@ triangle (x ∷ u) (y ∷ v) (z ∷ w) = subst (miss x y + distance u v ≤_)
 -- The usual form d(u, w) ≤ d(u, v) + d(v, w).
 triangle′ : ∀ {n} (u v w : Vec A n) → distance u w ≤ distance u v + distance v w
 triangle′ u v w = subst (distance u w ≤_) (cong (_+ distance v w) (distance-sym v u)) (triangle u w v)
+
+-- A word between u and v: it copies v at the first a positions where u
+-- and v differ, and u elsewhere. If d(u, v) ≤ a + b, it is within a of u
+-- and within b of v (`between-split`). So a decoder that corrects t
+-- errors forces minimum distance at least 2t + 1 (`UniqueDecoding`).
+private
+  pick : ∀ {x y : A} → Dec (x ≡ y) → ℕ → A
+  pick {x} (yes _) a = x
+  pick {x} (no _) zero = x
+  pick {y = y} (no _) (suc a) = y
+
+  rest : ∀ {x y : A} → Dec (x ≡ y) → ℕ → ℕ
+  rest (yes _) a = a
+  rest (no _) zero = zero
+  rest (no _) (suc a) = a
+
+  miss-yes : ∀ {x y} → x ≡ y → miss x y ≡ 0
+  miss-yes {x} refl = miss-self x
+
+  miss-no : ∀ {x y} → x ≢ y → miss x y ≡ 1
+  miss-no {x} {y} x≢y with x ≟ y
+  ... | yes p = ⊥-elim (x≢y p)
+  ... | no _ = refl
+
+  -- One step of the split, for any continuation bt with the split property.
+  split-step : ∀ {x y} (d : Dec (x ≡ y)) a b {n} D (bt : ℕ → Vec A n) (u v : Vec A n) →
+    (∀ a b → D ≤ a + b → distance (bt a) u ≤ a × distance (bt a) v ≤ b) → miss x y + D ≤ a + b →
+    miss (pick d a) x + distance (bt (rest d a)) u ≤ a × miss (pick d a) y + distance (bt (rest d a)) v ≤ b
+  split-step {x} (yes refl) a b D bt u v ih h =
+    let l , r = ih a b (subst (λ m → m + D ≤ a + b) (miss-yes refl) h)
+    in subst (_≤ a) (cong (_+ distance (bt a) u) (sym (miss-self x))) l , subst (_≤ b) (cong (_+ distance (bt a) v) (sym (miss-self x))) r
+  split-step {x} (no x≢y) zero zero D bt u v ih h with () ← N.≤-trans (N.≤-reflexive (cong (_+ D) (sym (miss-no x≢y)))) h
+  split-step {x} {y} (no x≢y) zero (suc b) D bt u v ih h =
+    let l , r = ih zero b (N.≤-pred (subst (λ m → m + D ≤ suc b) (miss-no x≢y) h))
+    in subst (_≤ 0) (cong (_+ distance (bt 0) u) (sym (miss-self x))) l , subst (_≤ suc b) (cong (_+ distance (bt 0) v) (sym (miss-no x≢y))) (s≤s r)
+  split-step {x} {y} (no x≢y) (suc a) b D bt u v ih h =
+    let l , r = ih a b (N.≤-pred (subst (λ m → m + D ≤ suc a + b) (miss-no x≢y) h))
+    in subst (_≤ suc a) (cong (_+ distance (bt a) u) (sym (miss-no (x≢y ∘ sym)))) (s≤s l) , subst (_≤ b) (cong (_+ distance (bt a) v) (sym (miss-self y))) r
+
+between : ℕ → ∀ {n} → Vec A n → Vec A n → Vec A n
+between a [] [] = []
+between a (x ∷ u) (y ∷ v) = pick (x ≟ y) a ∷ between (rest (x ≟ y) a) u v
+
+between-split : ∀ a b {n} (u v : Vec A n) → distance u v ≤ a + b →
+  distance (between a u v) u ≤ a × distance (between a u v) v ≤ b
+between-split a b [] [] h = z≤n , z≤n
+between-split a b (x ∷ u) (y ∷ v) h =
+  split-step (x ≟ y) a b (distance u v) (λ a → between a u v) u v (λ a b → between-split a b u v) h

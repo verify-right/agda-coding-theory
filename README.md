@@ -29,6 +29,7 @@ Together these make `distance` a metric with values in ℕ.
 | `Radius.unique : ∀ w x y → distance w (encode x) ≤ t → distance w (encode y) ≤ t → x ≡ y` | If the minimum distance is at least $2t+1$, a word lies within distance $t$ of at most one codeword. |
 | `Radius.certified : (decode : Vec A k → M) → ∀ w x → distance w (encode (decode w)) ≤ t → distance w (encode x) ≤ t → decode w ≡ x` | A decoder output that re-encodes within $t$ of the received word is correct, whatever the algorithm. |
 | `Radius.nearest-correct : (decode : Vec A k → M) → (∀ w x → distance w (encode (decode w)) ≤ distance w (encode x)) → ∀ w x → distance w (encode x) ≤ t → decode w ≡ x` | Nearest-codeword decoding corrects every pattern of at most $t$ errors. |
+| `decoder-distance : ∀ t decode → (∀ w x → distance w (encode x) ≤ t → decode w ≡ x) → DistanceAtLeast (suc (t + t))` | Conversely, a decoder that corrects every pattern of at most $t$ errors forces minimum distance at least $2t+1$. Two codewords within $2t$ have a common word within $t$ of both (`HammingDistance.between-split`). |
 
 [Repetition.agda](src/Coding/Examples/Repetition.agda) instantiates the module for the binary repetition code of length 3: `separated : DistanceAtLeast 3`, and `corrects-one` shows that majority decoding corrects one error.
 

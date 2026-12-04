@@ -6,7 +6,8 @@ module Coding.UniqueDecoding {a} {A : Set a} (_≟_ : DecidableEquality A) where
 open import Data.Nat.Base using (ℕ; suc; _+_; _≤_; _<_; s≤s)
 import Data.Nat.Properties as N
 open import Data.Vec.Base using (Vec)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; trans; sym)
+open import Data.Product.Base using (proj₁; proj₂)
 open import Coding.HammingDistance _≟_ public
 
 module Code {m k} {M : Set m} (encode : M → Vec A k) where
@@ -16,6 +17,18 @@ module Code {m k} {M : Set m} (encode : M → Vec A k) where
   -- on messages is needed.
   DistanceAtLeast : ℕ → Set m
   DistanceAtLeast d = ∀ x y → distance (encode x) (encode y) < d → x ≡ y
+
+  -- Conversely, a decoder that corrects every pattern of at most t errors
+  -- forces minimum distance at least 2t + 1: two codewords within 2t have
+  -- a common word within t of both (`between-split`).
+  decoder-distance : ∀ t (decode : Vec A k → M) → (∀ w x → distance w (encode x) ≤ t → decode w ≡ x) →
+    DistanceAtLeast (suc (t + t))
+  decoder-distance t decode correct x y (s≤s close) =
+    trans (sym (correct w x near-x)) (correct w y near-y)
+    where
+    w = between t (encode x) (encode y)
+    near-x = proj₁ (between-split t t (encode x) (encode y) close)
+    near-y = proj₂ (between-split t t (encode x) (encode y) close)
 
   -- With minimum distance at least 2t + 1, balls of radius t around
   -- codewords are disjoint.
