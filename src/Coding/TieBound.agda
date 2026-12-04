@@ -24,6 +24,9 @@
 -- `halves`: 2·(C − S) ≤ 2F + T, since a pattern tied with k others fails
 -- with probability k/(k + 1) ≤ k/2 (`half-share`). This is the bound
 -- 254·N_{w,1} + 127·M_{w,1} of the same proof.
+--
+-- `lost-fail`: F ≤ C − S, since a pattern with a strictly closer codeword
+-- always fails.
 module Coding.TieBound where
 
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc)
@@ -279,3 +282,36 @@ halves os = subst (_≤ two * losses os + others os) (sym (split-failures os)) (
 ⟦≤⟧ : ∀ {a b} → a ℕ.≤ b → ⟦ a ⟧ ≤ ⟦ b ⟧
 ⟦≤⟧ {zero} {b} _ = nonnegative b
 ⟦≤⟧ {suc a} {suc b} (ℕ.s≤s h) = QP.+-monoʳ-≤ 1ℚ (⟦≤⟧ h)
+
+-- Every lost pattern fails: F ≤ C − S.
+lost-fail : ∀ os → losses os ≤ failures os
+lost-fail os = subst (losses os ≤_) (sym (form os)) (go os)
+  where
+  -- C − S = Σ (1 − success).
+  shares : List Outcome → ℚ
+  shares [] = 0ℚ
+  shares (o ∷ os) = (1ℚ - success o) + shares os
+  form : ∀ os → failures os ≡ shares os
+  form [] = refl
+  form (o ∷ os) = trans (step (size os) (successes os) (success o)) (cong (λ r → (1ℚ - success o) + r) (form os))
+    where
+    step : ∀ c s v → (1ℚ + c) - (v + s) ≡ (1ℚ - v) + (c - s)
+    step = solve-∀
+  go : ∀ os → losses os ≤ shares os
+  go [] = QP.≤-refl
+  go (lost ∷ os) = QP.+-monoʳ-≤ (1ℚ - 0ℚ) (go os)
+  go (tied k ∷ os) = subst (_≤ (1ℚ - inverse k) + shares os) (QP.+-identityˡ (losses os))
+    (QP.+-mono-≤ (gap′ (inverse≤1 k)) (go os))
+    where
+    gap′ : ∀ {p} → p ≤ 1ℚ → 0ℚ ≤ 1ℚ - p
+    gap′ {p} h = subst (_≤ 1ℚ - p) (QP.+-inverseʳ p) (QP.+-monoˡ-≤ (- p) h)
+    -- 1/(k + 1) ≤ 1: (k + 1)·(1/(k + 1)) = 1 and k + 1 ≥ 1.
+    inverse≤1 : ∀ k → inverse k ≤ 1ℚ
+    inverse≤1 k = subst (inverse k ≤_) (QP.*-inverseʳ m ⦃ QP.pos⇒nonZero m ⦃ positive k ⦄ ⦄)
+      (subst (_≤ m * inverse k) (QP.*-identityˡ (inverse k))
+        (QP.*-monoʳ-≤-nonNeg (inverse k) ⦃ QP.pos⇒nonNeg (inverse k) ⦃ QP.1/pos⇒pos m ⦃ positive k ⦄ ⦄ ⦄
+          (grow′ (nonnegative k))))
+      where
+      m = ⟦ suc k ⟧
+      grow′ : 0ℚ ≤ ⟦ k ⟧ → 1ℚ ≤ 1ℚ + ⟦ k ⟧
+      grow′ h = subst (_≤ 1ℚ + ⟦ k ⟧) (QP.+-identityʳ 1ℚ) (QP.+-monoʳ-≤ 1ℚ h)

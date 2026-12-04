@@ -233,3 +233,10 @@ module Certified {A : Set} {k : ℕ} (compare : A → Fin k → Comparison) (xs 
     (QP.+-mono-≤ (QP.*-monoˡ-≤-nonNeg TB.two (subst (_≤ℚ U) (sym losses≡) (⟦≤⟧ (losses-bound compare xs))))
                  (subst (_≤ℚ K) (sym others≡) (⟦≤⟧ (ties-bound compare xs))))
     where open import Relation.Binary.PropositionalEquality using (subst)
+
+  -- Bonferroni lower bound: Σ_c #{e : c closer} ≤ (C − S) + Σ_{c<c′} #{e : c, c′ closer}.
+  lower : ⟦ sumFin (closers compare xs) ⟧ ≤ℚ TB.failures outcomes +ℚ ⟦ pairs compare xs ⟧
+  lower = QP.≤-trans (⟦≤⟧ (losses-lower compare xs))
+    (subst (_≤ℚ TB.failures outcomes +ℚ ⟦ pairs compare xs ⟧) (sym (⟦+⟧ (F compare xs) (pairs compare xs)))
+      (QP.+-monoˡ-≤ ⟦ pairs compare xs ⟧ (subst (_≤ℚ TB.failures outcomes) losses≡ (TB.lost-fail outcomes))))
+    where open import Relation.Binary.PropositionalEquality using (subst)
