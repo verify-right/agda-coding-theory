@@ -241,3 +241,108 @@ module _ {A : Set} {m : ℕ} (compare : A → Fin m → Comparison) (xs : List A
   chung-erdos = subst₂ _≤_ (cong₂ _*_ S≡ S≡) (cong (F compare xs *_) Q≡)
     (Support.cauchy-schwarz a b (λ x → silent (compare x)) (λ x → lost≤1 (outcome (compare x))) xs)
 
+
+------------------------------------------------------------------------
+-- Competitor events indexed by a list.
+--
+-- Patterns xs, competitors ms, and an event hit(e, m) ("m beats the sent
+-- codeword on pattern e"). With k_e = #{m : hit(e, m)}:
+--   Fb = #{e : some m hits},  S = Σ_e k_e = Σ_m #{e : hit(e, m)},
+--   Q = Σ_e k_e² = Σ_m Σ_m′ #{e : hit(e, m) ∧ hit(e, m′)},
+-- and S² ≤ Fb·Q (`Events.events-chung-erdos`), 2rS + S ≤ r(r + 1)Fb + Q
+-- (`Events.events-dawson-sankoff`). Here the competitors need not be numbered:
+-- S and Q are sums of single and pair counts over the list.
+
+import Probability.FixedWeight as FW
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; if_then_else_)
+open import Data.Bool.ListAction using (any)
+
+private
+  [_] : Bool → ℕ
+  [ b ] = if b then 1 else 0
+
+  total≡ : ∀ {A : Set} (f : A → ℕ) xs → total f xs ≡ FW.total f xs
+  total≡ f [] = refl
+  total≡ f (x ∷ xs) = cong (f x +_) (total≡ f xs)
+
+  -- Σ_x Σ_y f(x, y) = Σ_y Σ_x f(x, y).
+  swap-totals : ∀ {A B : Set} (f : A → B → ℕ) xs ys → FW.total (λ x → FW.total (f x) ys) xs ≡ FW.total (λ y → FW.total (λ x → f x y) xs) ys
+  swap-totals f [] ys = sym (zero-total ys)
+    where
+    zero-total : ∀ ys → FW.total (λ y → 0) ys ≡ 0
+    zero-total [] = refl
+    zero-total (y ∷ ys) = zero-total ys
+  swap-totals f (x ∷ xs) ys = trans (cong (FW.total (f x) ys +_) (swap-totals f xs ys))
+    (sym (FW.total-+ (f x) (λ y → FW.total (λ x′ → f x′ y) xs) ys))
+
+  count≡ : ∀ {A : Set} (p : A → Bool) xs → FW.count p xs ≡ FW.total (λ x → [ p x ]) xs
+  count≡ p [] = refl
+  count≡ p (x ∷ xs) = cong ([ p x ] +_) (count≡ p xs)
+
+module Events {A M : Set} (hit : A → M → Bool) (ms : List M) (xs : List A) where
+
+  hits : A → ℕ
+  hits e = FW.count (hit e) ms
+
+  beaten : A → Bool
+  beaten e = any (hit e) ms
+
+  Fb S Q : ℕ
+  Fb = FW.count beaten xs
+  S = FW.total hits xs
+  Q = FW.total (λ e → hits e * hits e) xs
+
+  private
+    on : ∀ e → hits e * [ beaten e ] ≡ hits e
+    on e = go ms
+      where
+      go : ∀ ms → FW.count (hit e) ms * [ any (hit e) ms ] ≡ FW.count (hit e) ms
+      go [] = refl
+      go (m ∷ ms) with hit e m
+      ... | true = NP.*-identityʳ _
+      ... | false = go ms
+
+    beaten≤1 : ∀ e → [ beaten e ] ≤ 1
+    beaten≤1 e with beaten e
+    ... | true = s≤s z≤n
+    ... | false = z≤n
+
+    Fb≡ : Fb ≡ total (λ e → [ beaten e ]) xs
+    Fb≡ = trans (count≡ beaten xs) (sym (total≡ _ xs))
+
+    module CS = Support hits (λ e → [ beaten e ]) on beaten≤1
+
+  -- S² ≤ Fb·Q.
+  events-chung-erdos : S * S ≤ Fb * Q
+  events-chung-erdos = subst₂ _≤_ (cong₂ _*_ (total≡ hits xs) (total≡ hits xs)) (cong₂ _*_ (sym Fb≡) (total≡ _ xs)) (CS.cauchy-schwarz xs)
+
+  -- 2rS + S ≤ r(r + 1)·Fb + Q.
+  events-dawson-sankoff : ∀ r → 2 * r * S + S ≤ r * suc r * Fb + Q
+  events-dawson-sankoff r = subst₂ _≤_ (cong (λ t → 2 * r * t + t) (total≡ hits xs)) (cong₂ (λ f q → r * suc r * f + q) (sym Fb≡) (total≡ _ xs))
+    (CS.dawson-sankoff r xs)
+
+  -- S and Q as sums of single and pair counts over the competitors.
+  S-singles : S ≡ FW.total (λ m → FW.count (λ e → hit e m) xs) ms
+  S-singles = trans (FW.total-cong (λ e → count≡ (hit e) ms) xs)
+    (trans (swap-totals (λ e m → [ hit e m ]) xs ms) (FW.total-cong (λ m → sym (count≡ (λ e → hit e m) xs)) ms))
+
+  Q-pairs : Q ≡ FW.total (λ m → FW.total (λ m′ → FW.count (λ e → hit e m ∧ hit e m′) xs) ms) ms
+  Q-pairs = trans (FW.total-cong square-hits xs)
+    (trans (swap-totals (λ e m → FW.total (λ m′ → [ hit e m ∧ hit e m′ ]) ms) xs ms)
+      (FW.total-cong (λ m → trans (swap-totals (λ e m′ → [ hit e m ∧ hit e m′ ]) xs ms)
+        (FW.total-cong (λ m′ → sym (count≡ (λ e → hit e m ∧ hit e m′) xs)) ms)) ms))
+    where
+    -- (Σ_m [p m])² = Σ_m Σ_m′ [p m ∧ p m′].
+    square-hits : ∀ e → hits e * hits e ≡ FW.total (λ m → FW.total (λ m′ → [ hit e m ∧ hit e m′ ]) ms) ms
+    square-hits e = go ms
+      where
+      scale : ∀ b → [ b ] * hits e ≡ FW.total (λ m′ → [ b ∧ hit e m′ ]) ms
+      scale true = trans (NP.+-identityʳ (hits e)) (count≡ (hit e) ms)
+      scale false = sym (zeros ms)
+        where
+        zeros : ∀ ms → FW.total (λ m′ → [ false ∧ hit e m′ ]) ms ≡ 0
+        zeros [] = refl
+        zeros (m ∷ ms) = zeros ms
+      go : ∀ ns → FW.count (hit e) ns * hits e ≡ FW.total (λ m → FW.total (λ m′ → [ hit e m ∧ hit e m′ ]) ms) ns
+      go [] = refl
+      go (m ∷ ns) = trans (NP.*-distribʳ-+ (hits e) [ hit e m ] (FW.count (hit e) ns)) (cong₂ _+_ (scale (hit e m)) (go ns))
