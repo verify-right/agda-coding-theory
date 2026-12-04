@@ -110,6 +110,12 @@ This is the Cauchy–Schwarz step of [ePrint 2026/461](https://eprint.iacr.org/2
 $$\sum_{|z|=k}(-1)^{y\cdot z}=K_k(a;n),$$
 the coefficient of $t^k$ in $(1-t)^a(1+t)^b$ (MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 5, §7). The generating function $\sum_z(-1)^{y\cdot z}t^{|z|}$ gains a factor $1+(-1)^{y_i}t$ per coordinate (`character-cons`), and these factors commute (`times-comm`). `krawtchouk-binomial` gives $K_k(0;n)=\binom nk$. So the uniform distribution on weight-$k$ words has transform $K_k(|y|;n)/\binom nk$, which depends on $y$ only through $|y|$. `character-count` restates the sum over agda-probability's enumeration `vectors`: $K_k(|y|;n)$ is the number of weight-$k$ words $z$ with $|y\wedge z|$ even minus the number with $|y\wedge z|$ odd (`dot-odd`: $y\cdot z$ is the parity of $|y\wedge z|$). Since the two counts add up to $\binom nk$ (agda-probability's `fixed-weight-count`), the odd count is $(\binom nk-K_k(|y|;n))/2$; this last step is not stated in Agda. The examples check $K_2(\cdot\,;4)=(6,0,-2,0,6)$, and compare one value with the defining sum over all 16 words.
 
+## Coset weight enumerators
+
+[CosetEnumerator.agda](src/Coding/CosetEnumerator.agda) counts the words of weight $w$ that a binary $k\times n$ matrix $A$ maps to $y$, $N(A,y,w)=\#\{x:|x|=w,\ Ax=y\}$ (`fibre`). `coset-krawtchouk` proves
+$$2^kN(A,y,w)=\sum_{u\in\mathbb F_2^k}(-1)^{u\cdot y}K_w(|A^{\mathsf T}u|;n).$$
+Taken coefficientwise in $w$, this is the division-free identity $2^k\sum_wN(A,y,w)z^w=\sum_u(-1)^{u\cdot y}(1+z)^{n-|A^{\mathsf T}u|}(1-z)^{|A^{\mathsf T}u|}$. For a parity-check matrix and $y=0$ it is the MacWilliams identity in Krawtchouk form (MacWilliams and Sloane, ch. 5, Theorem 1). The proof combines `character-krawtchouk`, the adjoint law $u\cdot Ax=A^{\mathsf T}u\cdot x$ (`Binary.adjoint`) and `orthogonality`: $\sum_u(-1)^{u\cdot v}$ is $2^k$ if $v=0$ and $0$ otherwise. Consequences: the Krawtchouk sum is nonnegative (`nonnegative`), and $\sum_yN(A,y,w)=\binom nw$ (`normalization`). So for $x$ uniform of weight $w$, $\Pr[Ax=y]=N(A,y,w)/\binom nw$. [Examples/CosetEnumerator.agda](src/Coding/Examples/CosetEnumerator.agda) evaluates both sides for the $[7,4]$ Hamming parity checks and for two rows of a circulant matrix. For two circulant rows the right side depends only on the row weights and on the weight of their sum.
+
 ## Provenance
 
 | Module | Source | Change |
