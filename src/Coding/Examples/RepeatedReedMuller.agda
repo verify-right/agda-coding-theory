@@ -32,6 +32,9 @@
 --     U² ≤ F·(U + 2P) ≤ (expected failures)·(U + 2P) for any code, so
 --     given the same count identities the printed bound is false at both
 --     points (E/C = 0.0947 against 0.6608, and 0.1089 against 0.7985).
+--   * `below-dawson-sankoff`, `below-dawson-sankoff-52`: the same with the
+--     Dawson–Sankoff bound (2rU − 2P)/(r(r + 1)) of
+--     `Coding.ChungErdos.dawson-sankoff`, r = 2 and r = 3: 0.6873 and 0.7990.
 module Coding.Examples.RepeatedReedMuller where
 
 open import Data.Nat.Base
@@ -124,3 +127,17 @@ below-chung-erdos-52 = refl
 -- Control: at s = 3, w = 166 the second printed case does not apply (U < C).
 control-166 : Second.check 3 166 ≡ false
 control-166 = refl
+
+-- Dawson–Sankoff with r: E·r(r + 1) < 2rU − 2P
+-- ⇔ (C·(K − y) − y²)·r(r + 1) < (2rU − 2P)·(K − y).
+module Dawson (s w r : ℕ) where
+  open Second s w public
+  check-ds : Bool
+  check-ds = check ∧ (Q ≤ᵇ 2 * r * U + U) ∧ ((C * (K ∸ y) ∸ y * y) * (r * suc r) <ᵇ (2 * r * U ∸ 2 * (32004 * N₂)) * (K ∸ y))
+
+-- 0.0947 < 0.6873 (r = 2) and 0.1089 < 0.7990 (r = 3).
+below-dawson-sankoff : Dawson.check-ds 3 169 2 ≡ true
+below-dawson-sankoff = refl
+
+below-dawson-sankoff-52 : Dawson.check-ds 1 52 3 ≡ true
+below-dawson-sankoff-52 = refl
