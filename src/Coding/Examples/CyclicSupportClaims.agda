@@ -14,24 +14,24 @@
 module Coding.Examples.CyclicSupportClaims where
 
 open import Data.Bool.Base using (Bool; true; false; _∧_)
-open import Data.Nat.Base using (ℕ; _+_; _*_; _<ᵇ_; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; suc; _+_; _*_; _<ᵇ_; _≡ᵇ_)
 open import Data.Nat.DivMod using (_%_)
 open import Data.List.Base using (List; []; _∷_; upTo; filter; length; any)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 import Data.List.Base as L
 
--- Δ_S(t) = #{x ∈ S : x + t ∈ S} in ℤ/r.
+-- Δ_S(t) = #{x ∈ S : x + t ∈ S} in ℤ/r, written with r = suc r′.
 member : ℕ → List ℕ → Bool
 member x = any (x ≡ᵇ_)
 
 Δ : ℕ → ℕ → List ℕ → ℕ
-Δ r t S = length (L.filterᵇ (λ x → member ((x + t) % r) S) S)
+Δ r′ t S = length (L.filterᵇ (λ x → member ((x + t) % suc r′) S) S)
 
-distance-two : Δ 7 2 (0 ∷ 2 ∷ []) ≡ 1
+distance-two : Δ 6 2 (0 ∷ 2 ∷ []) ≡ 1
 distance-two = refl
 
 window-overlap : ℕ → ℕ → ℕ → ℕ → ℕ
-window-overlap r m a b = length (L.filterᵇ (λ k → ((a * k + b) % r) <ᵇ m) (upTo m))
+window-overlap r′ m a b = length (L.filterᵇ (λ k → ((a * k + b) % suc r′) <ᵇ m) (upTo m))
 
-affine-window : window-overlap 13 6 4 1 ≡ 4
+affine-window : window-overlap 12 6 4 1 ≡ 4
 affine-window = refl
