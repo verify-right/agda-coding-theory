@@ -1,0 +1,28 @@
+{-# OPTIONS --safe --without-K #-}
+-- Repetition code {000, 111}, d = 3, received r = 001 (arXiv:2603.20156
+-- GMD discussion). Two GMD trials both pass their radius check but return
+-- different codewords:
+--   * no erasures: 000 has 2·1 + 0 = 2 < 3;
+--   * erase positions 0 and 1: 111 has 2·0 + 2 = 2 < 3.
+-- So "some trial passes its check" does not determine the output; a
+-- selection rule (e.g. a weighted certificate) is needed.
+module Coding.Examples.ErrorsErasures where
+
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Properties using (_≟_)
+open import Data.Nat.Base using (_+_)
+open import Data.Vec.Base using (_∷_; [])
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Coding.ErrorsErasures _≟_ using (errors; size)
+
+r = false ∷ false ∷ true ∷ []
+c₀ = false ∷ false ∷ false ∷ []
+c₁ = true ∷ true ∷ true ∷ []
+none = false ∷ false ∷ false ∷ []
+first-two = true ∷ true ∷ false ∷ []
+
+hard-trial : errors none r c₀ + errors none r c₀ + size none ≡ 2
+hard-trial = refl
+
+erasure-trial : errors first-two r c₁ + errors first-two r c₁ + size first-two ≡ 2
+erasure-trial = refl

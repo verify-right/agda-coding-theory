@@ -56,13 +56,13 @@ private
   miss-zero x y h with x ≟ y
   ... | yes p = p
 
-  miss-triangle : ∀ x y z → miss x y ≤ miss z x + miss z y
-  miss-triangle x y z with x ≟ y | z ≟ x | z ≟ y
-  ... | yes _ | _ | _ = z≤n
-  ... | no ne | yes zx | yes zy = ⊥-elim (ne (trans (sym zx) zy))
-  ... | no _ | yes _ | no _ = s≤s z≤n
-  ... | no _ | no _ | yes _ = s≤s z≤n
-  ... | no _ | no _ | no _ = s≤s z≤n
+miss-triangle : ∀ x y z → miss x y ≤ miss z x + miss z y
+miss-triangle x y z with x ≟ y | z ≟ x | z ≟ y
+... | yes _ | _ | _ = z≤n
+... | no ne | yes zx | yes zy = ⊥-elim (ne (trans (sym zx) zy))
+... | no _ | yes _ | no _ = s≤s z≤n
+... | no _ | no _ | yes _ = s≤s z≤n
+... | no _ | no _ | no _ = s≤s z≤n
 
 distance-self : ∀ {n} (u : Vec A n) → distance u u ≡ 0
 distance-self [] = refl
