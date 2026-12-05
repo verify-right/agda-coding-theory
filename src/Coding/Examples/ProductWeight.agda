@@ -8,7 +8,7 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.Fin.Base using (Fin; zero; suc; toℕ; #_)
 open import Data.Fin.Properties using (_≟_)
 open import Data.List.Base using (List; allFin)
-open import Data.Nat.Base using (ℕ; _+_; _*_; _≤_)
+open import Data.Nat.Base using (ℕ; _+_; _*_; _≤_; s≤s; z≤n)
 import Data.Nat.Base
 import Probability.FixedWeight
 open import Data.Nat.DivMod using (_mod_)
@@ -42,3 +42,20 @@ weight-ab = refl
 
 bound : product a b once + 2 * 2 ≤ 3 * 3 + 2
 bound = product-weight a b once
+
+-- Z/7 has odd order: doubling is injective, so (1 + x + x²)² = 1 + x² + x⁴
+-- has weight 3 (`Coding.SquareWeight.square`).
+import Coding.SquareWeight _≟_ (allFin 7) _⊕_ (λ i j → cong (_mod 7) (N.+-comm (toℕ i) (toℕ j))) as Sq
+
+doubling : ∀ k → Probability.FixedWeight.total (λ i → is (i ⊕ i) k) (allFin 7) ≤ 1
+doubling zero = s≤s z≤n
+doubling (suc zero) = s≤s z≤n
+doubling (suc (suc zero)) = s≤s z≤n
+doubling (suc (suc (suc zero))) = s≤s z≤n
+doubling (suc (suc (suc (suc zero)))) = s≤s z≤n
+doubling (suc (suc (suc (suc (suc zero))))) = s≤s z≤n
+doubling (suc (suc (suc (suc (suc (suc zero)))))) = s≤s z≤n
+
+square-a : product a a once ≡ 3
+square-a = Relation.Binary.PropositionalEquality.trans (Sq.square a once doubling) refl
+  where import Relation.Binary.PropositionalEquality
