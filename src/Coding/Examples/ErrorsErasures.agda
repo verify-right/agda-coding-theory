@@ -5,7 +5,8 @@
 --   * no erasures: 000 has 2·1 + 0 = 2 < 3;
 --   * erase positions 0 and 1: 111 has 2·0 + 2 = 2 < 3.
 -- So "some trial passes its check" does not determine the output; a
--- selection rule (e.g. a weighted certificate) is needed.
+-- selection rule is needed. With reliabilities (0, 0, 1) only 111 has
+-- weighted distance below 3 (`Weighted.unique`).
 module Coding.Examples.ErrorsErasures where
 
 open import Data.Bool.Base using (Bool; true; false)
@@ -26,3 +27,14 @@ hard-trial = refl
 
 erasure-trial : errors first-two r c₁ + errors first-two r c₁ + size first-two ≡ 2
 erasure-trial = refl
+
+-- Reliabilities (0, 0, 1), Q = 1: only 111 passes the weighted test W < 3.
+open import Coding.ErrorsErasures _≟_ using (weighted)
+open import Data.Nat.Base using (ℕ)
+ρ = 0 ∷ 0 ∷ 1 ∷ []
+
+weighted-000 : weighted 1 ρ r c₀ ≡ 4
+weighted-000 = refl
+
+weighted-111 : weighted 1 ρ r c₁ ≡ 2
+weighted-111 = refl
