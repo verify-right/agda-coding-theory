@@ -8,14 +8,27 @@
 module Coding.KaikkonenRosendahl where
 
 open import Data.Bool.Base using (Bool; true; false; _∨_)
-open import Data.Fin.Base using (Fin)
+open import Data.Fin.Base using (Fin; raise)
 open import Data.Fin using (#_)
 open import Data.Fin.Properties using (_≟_)
 open import Data.Nat.Base using (ℕ)
 open import Data.Vec.Base using (Vec; []; _∷_; lookup)
 open import Relation.Nullary.Decidable using (does)
-open import Coding.Binary using (Word; Matrix)
+open import Coding.Binary using (Word; Matrix; apply; apply-congˡ; _≐_)
+import Data.Fin.Base as Fin
+import Data.Nat.Base as ℕ
+import Data.Bool.Properties as B
+open import Data.Bool.Base using (_∧_)
 open import Coding.Covering using (Covering; check; certified)
+open import Coding.Systematic using (systematic; pushforward)
+open import Coding.Krawtchouk using (total; total-cong)
+open import Probability.FixedWeight using (weight)
+open import Data.Integer.Base using (ℤ; +_; _*_)
+open import Data.Nat.Base using (_≡ᵇ_; _^_)
+open import Data.Bool.Base using (if_then_else_)
+open import Data.Vec.Base using (tabulate)
+open import Data.Vec.Properties using (tabulate-cong)
+open import Relation.Binary.PropositionalEquality using (cong; trans)
 open import Data.Bool.Base using (T)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
@@ -74,8 +87,36 @@ columns = (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ 
   ∷ (false ∷ false ∷ true ∷ false ∷ true ∷ false ∷ true ∷ true ∷ false ∷ false ∷ [])
   ∷ []
 
+M : Matrix 10 41
+M r c = lookup (lookup columns (raise 10 c)) r
+
 H : Matrix 10 51
 H r c = lookup (lookup columns c) r
+
+-- H = [I₁₀ | M] entrywise, checked on all 510 entries.
+private
+  allFin : ∀ n → (Fin n → Bool) → Bool
+  allFin ℕ.zero f = true
+  allFin (ℕ.suc n) f = f Fin.zero ∧ allFin n (λ i → f (Fin.suc i))
+  allFin-sound : ∀ n f → T (allFin n f) → ∀ i → T (f i)
+  allFin-sound (ℕ.suc n) f t Fin.zero with f Fin.zero | t
+  ... | true | _ = _
+  allFin-sound (ℕ.suc n) f t (Fin.suc i) with f Fin.zero | t
+  ... | true | t′ = allFin-sound n _ t′ i
+  eqᵇ : Bool → Bool → Bool
+  eqᵇ a b = does (a B.≟ b)
+  eqᵇ-sound : ∀ a b → T (eqᵇ a b) → a ≡ b
+  eqᵇ-sound false false _ = refl
+  eqᵇ-sound true true _ = refl
+  entries : Bool
+  entries = allFin 10 (λ r → allFin 51 (λ c → eqᵇ (H r c) (systematic M r c)))
+  entries-ok : entries ≡ true
+  entries-ok = refl
+
+systematic-H : ∀ r c → H r c ≡ systematic M r c
+systematic-H r c = eqᵇ-sound (H r c) (systematic M r c)
+  (allFin-sound 51 (λ c → eqᵇ (H r c) (systematic M r c))
+    (allFin-sound 10 (λ r → allFin 51 (λ c → eqᵇ (H r c) (systematic M r c))) (subst T (sym entries-ok) _) r) c)
 
 -- Leaders as sets of at most two positions.
 data Leader : Set where
@@ -1119,3 +1160,33 @@ valid = refl
 
 covering : Covering H 2
 covering = certified H 2 (λ s → word (table s)) (subst T (sym valid) _)
+
+------------------------------------------------------------------------
+-- Residual law. For uniform v ∈ 𝔽₂⁵¹ the syndrome is uniform
+-- (`Coding.Systematic.pushforward`), so the residual v ⊕ quantize v =
+-- leader(Hv) has weight j for 2⁴¹·Nⱼ inputs, N = (1, 51, 972): the
+-- residual weight PGF is (1 + 51T + 972T²)/1024. This is the weight law
+-- only; the residual vector law depends on which minimum leader `table`
+-- picks.
+
+residual-weight : ℕ → Word 10 → ℤ
+residual-weight j s = if weight (word (table (tabulate s))) ≡ᵇ j then + 1 else + 0
+
+leaders : ∀ j → ℤ
+leaders j = total 10 (residual-weight j)
+
+leaders-0 : leaders 0 ≡ + 1
+leaders-0 = refl
+leaders-1 : leaders 1 ≡ + 51
+leaders-1 = refl
+leaders-2 : leaders 2 ≡ + 972
+leaders-2 = refl
+
+residual-law : ∀ j → total 51 (λ v → residual-weight j (apply H v)) ≡ + (2 ^ 41) * leaders j
+residual-law j =
+  trans (total-cong 51 {f = λ v → residual-weight j (apply H v)} {g = λ v → residual-weight j (apply (systematic M) v)}
+           (λ v → respects (apply-congˡ H (systematic M) systematic-H v)))
+        (pushforward 10 41 M (residual-weight j) respects)
+  where
+  respects : ∀ {a b : Word 10} → a ≐ b → residual-weight j a ≡ residual-weight j b
+  respects e = cong (λ t → if weight (word (table t)) ≡ᵇ j then + 1 else + 0) (tabulate-cong e)
