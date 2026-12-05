@@ -92,3 +92,30 @@ private
 
   example : signed shift (λ _ → false) M₀ 2 ≡ -[1+ 1 ]
   example = refl
+
+-- Three independent sources, e.g. HQC noise e′ = x·r₂ ⊕ r₁·y ⊕ e for
+-- fixed keys (A₁ = circulant of y, A₂ = circulant of x, A₃ = identity).
+signed₃ : ∀ {m n₁ n₂ n₃} (A₁ : Matrix m n₁) (A₂ : Matrix m n₂) (A₃ : Matrix m n₃) (c M : Word m) → ℕ → ℕ → ℕ → ℤ
+signed₃ {n₁ = n₁} A₁ A₂ A₃ c M k₁ k₂ k₃ =
+  total n₁ (λ x₁ → if weight x₁ ≡ᵇ k₁ then signed₂ A₂ A₃ (c ⊞ apply A₁ x₁) M k₂ k₃ else 0ℤ)
+
+linear₃ : ∀ {m n₁ n₂ n₃} (A₁ : Matrix m n₁) (A₂ : Matrix m n₂) (A₃ : Matrix m n₃) (c M : Word m) k₁ k₂ k₃ →
+  signed₃ A₁ A₂ A₃ c M k₁ k₂ k₃ ≡
+    ε (dot M c) ℤ.* krawtchouk (weight (apply (tr A₁) M)) (zeros (apply (tr A₁) M)) k₁
+      ℤ.* krawtchouk (weight (apply (tr A₂) M)) (zeros (apply (tr A₂) M)) k₂
+      ℤ.* krawtchouk (weight (apply (tr A₃) M)) (zeros (apply (tr A₃) M)) k₃
+linear₃ {n₁ = n₁} A₁ A₂ A₃ c M k₁ k₂ k₃ =
+  trans (total-cong n₁ pt)
+    (trans (total-scale n₁ K₂₃ _)
+      (trans (cong (K₂₃ ℤ.*_) (linear A₁ c M k₁)) (trans (ZP.*-comm K₂₃ (ε (dot M c) ℤ.* K₁)) (sym (ZP.*-assoc (ε (dot M c) ℤ.* K₁) K₂ K₃)))))
+  where
+  K₂ = krawtchouk (weight (apply (tr A₂) M)) (zeros (apply (tr A₂) M)) k₂
+  K₃ = krawtchouk (weight (apply (tr A₃) M)) (zeros (apply (tr A₃) M)) k₃
+  K₂₃ = K₂ ℤ.* K₃
+  K₁ = krawtchouk (weight (apply (tr A₁) M)) (zeros (apply (tr A₁) M)) k₁
+  pt : ∀ x₁ → (if weight x₁ ≡ᵇ k₁ then signed₂ A₂ A₃ (c ⊞ apply A₁ x₁) M k₂ k₃ else 0ℤ)
+            ≡ K₂₃ ℤ.* (if weight x₁ ≡ᵇ k₁ then ε (dot M (c ⊞ apply A₁ x₁)) else 0ℤ)
+  pt x₁ = trans (cong (λ s → if weight x₁ ≡ᵇ k₁ then s else 0ℤ)
+                  (trans (linear₂ A₂ A₃ (c ⊞ apply A₁ x₁) M k₂ k₃)
+                    (trans (ZP.*-assoc (ε (dot M (c ⊞ apply A₁ x₁))) K₂ K₃) (ZP.*-comm _ K₂₃))))
+            (scale-if K₂₃ (weight x₁ ≡ᵇ k₁) _)
