@@ -18,6 +18,7 @@ open import Data.Fin.Base as F using (Fin)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂)
 open import Coding.Binary using (Word; Matrix; apply; apply-cong; dot; cat; dot-cat; dot-unit; dot-comm; delta; _⊞_; _≐_; _xor_)
 open import Coding.Krawtchouk using (total; total-cong)
+open import Coding.CosetEnumerator using (total-swap)
 open import Probability.FixedWeight using (cons)
 
 Respects : ∀ {m} → (Word m → ℤ) → Set
@@ -81,19 +82,6 @@ systematic M i = cat (delta i) (M i)
 apply-systematic : ∀ {m k} (M : Matrix m k) p u → apply (systematic M) (cat p u) ≐ (p ⊞ apply M u)
 apply-systematic M p u i = trans (dot-cat (delta i) p (M i) u)
   (cong (_xor dot (M i) u) (trans (dot-comm (delta i) p) (dot-unit p i)))
-
-total-+ : ∀ k (f g : Word k → ℤ) → total k (λ u → f u ℤ.+ g u) ≡ total k f ℤ.+ total k g
-total-+ zero f g = refl
-total-+ (suc k) f g = trans (cong₂ ℤ._+_ (total-+ k (λ z → f (cons false z)) (λ z → g (cons false z))) (total-+ k (λ z → f (cons true z)) (λ z → g (cons true z))))
-  (Add.medial (total k (λ z → f (cons false z))) (total k (λ z → g (cons false z))) (total k (λ z → f (cons true z))) (total k (λ z → g (cons true z))))
-  where
-  import Algebra.Properties.CommutativeSemigroup ZP.+-commutativeSemigroup as Add
-
-total-swap : ∀ m k (g : Word m → Word k → ℤ) →
-  total m (λ p → total k (g p)) ≡ total k (λ u → total m (λ p → g p u))
-total-swap zero k g = refl
-total-swap (suc m) k g = trans (cong₂ ℤ._+_ (total-swap m k _) (total-swap m k _))
-  (sym (total-+ k _ _))
 
 pushforward : ∀ m k (M : Matrix m k) (f : Word m → ℤ) → Respects f →
   total (m ℕ.+ k) (λ v → f (apply (systematic M) v)) ≡ + (2 ^ k) ℤ.* total m f
