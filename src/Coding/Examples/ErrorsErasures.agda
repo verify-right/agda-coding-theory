@@ -38,3 +38,11 @@ weighted-000 = refl
 
 weighted-111 : weighted 1 ρ r c₁ ≡ 2
 weighted-111 = refl
+
+-- Threshold h = 1 erases {j : ρⱼ < 1} = positions 0, 1: the trial that
+-- finds 111 (`complete`).
+open import Coding.ErrorsErasures _≟_ using (mask; budget)
+threshold-1 : mask 1 ρ ≡ first-two
+threshold-1 = refl
+threshold-budget : budget (mask 1 ρ) r c₁ ≡ 2
+threshold-budget = refl

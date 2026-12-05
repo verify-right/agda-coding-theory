@@ -16,7 +16,7 @@ open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 import Data.Nat.Properties as N
 open import Data.Vec.Base using (Vec; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; cong; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; cong; cong₂; sym; trans)
 open import Relation.Nullary.Decidable using (yes; no)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
@@ -132,3 +132,120 @@ module Weighted {m k} {M : Set m} (encode : M → Vec A k) where
     weighted Q ps r (encode x) < Q * d → weighted Q ps r (encode y) < Q * d → x ≡ y
   unique d far Q ps b r x y wx wy = far x y (N.*-cancelˡ-< (Q + Q) _ d (N.≤-<-trans (pair Q ps b r (encode x) (encode y))
     (N.<-≤-trans (N.+-mono-< wx wy) (N.≤-reflexive (sym (N.*-distribʳ-+ d Q Q))))))
+
+------------------------------------------------------------------------
+-- Weighted completeness. For thresholds h = 1, …, Q erase
+-- S_h = {j : pⱼ < h} (`mask`); these sets are nested and ordered by
+-- reliability. Position j is erased for Q − pⱼ thresholds and kept for
+-- pⱼ, so it contributes Q − pⱼ + 2pⱼ·[rⱼ ≠ cⱼ] = cost to the sum:
+--   Σ_{h=1}^{Q} (2E(S_h, r, c) + |S_h|) = W(c)                  (`thresholds`).
+-- If W(c) < Q·d, some threshold has 2E(S_h, r, c) + |S_h| < d
+-- (`complete`): an errors-and-erasures trial at S_h returns c.
+
+open import Data.Nat.Base using (_<ᵇ_)
+import Data.Bool.Base
+open import Data.Vec.Base using (map)
+open import Data.Product.Base using (Σ; _×_; _,_)
+
+mask : ∀ {n} → ℕ → Vec ℕ n → Vec Bool n
+mask h ps = map (λ p → p <ᵇ h) ps
+
+-- 2E(S, r, c) + |S|.
+budget : ∀ {n} → Vec Bool n → Vec A n → Vec A n → ℕ
+budget S r c = errors S r c + errors S r c + size S
+
+-- Σ_{h=1}^{Q} f h.
+upto : (ℕ → ℕ) → ℕ → ℕ
+upto f zero = 0
+upto f (suc Q) = upto f Q + f (suc Q)
+
+private
+  upto-+ : ∀ f g Q → upto (λ h → f h + g h) Q ≡ upto f Q + upto g Q
+  upto-+ f g zero = refl
+  upto-+ f g (suc Q) = trans (cong (_+ (f (suc Q) + g (suc Q))) (upto-+ f g Q))
+    (shuffle₂ (upto f Q) (upto g Q) (f (suc Q)) (g (suc Q)))
+
+  upto-const : ∀ b Q → upto (λ _ → b) Q ≡ Q * b
+  upto-const b zero = refl
+  upto-const b (suc Q) = trans (cong (_+ b) (upto-const b Q)) (N.+-comm (Q * b) b)
+
+  -- Below the threshold every term is b.
+  upto-below : ∀ p a b Q → Q ≤ p → upto (λ h → if p <ᵇ h then a else b) Q ≡ Q * b
+  upto-below p a b zero _ = refl
+  upto-below p a b (suc Q) sQ≤p with p <ᵇ suc Q in lt
+  ... | true with () ← N.<⇒≱ (N.<ᵇ⇒< p (suc Q) (subst Data.Bool.Base.T (sym lt) _)) sQ≤p
+  ... | false = trans (cong (_+ b) (upto-below p a b Q (N.≤-trans (N.n≤1+n Q) sQ≤p))) (N.+-comm (Q * b) b)
+
+  -- Σ_{h=1}^{Q} (if p < h then a else b) = (Q − p)a + pb for p ≤ Q.
+  upto-split : ∀ p a b Q → p ≤ Q → upto (λ h → if p <ᵇ h then a else b) Q ≡ (Q ∸ p) * a + p * b
+  upto-split p a b Q p≤Q with N.m≤n⇒m<n∨m≡n p≤Q
+  ... | inj₂ refl = trans (upto-below p a b p N.≤-refl) (cong (_+ p * b) (sym (cong (_* a) (N.n∸n≡0 p))))
+  upto-split p a b (suc Q) p≤Q | inj₁ (s≤s p≤Q′) with p <ᵇ suc Q in lt
+  ... | true = trans (cong (_+ a) (upto-split p a b Q p≤Q′))
+      (trans (shuffle₃ ((Q ∸ p) * a) (p * b) a) (cong (_+ p * b) (cong (_* a) (sym (N.+-∸-assoc 1 p≤Q′)))))
+    where
+    shuffle₃ : ∀ x y z → x + y + z ≡ z + x + y
+    shuffle₃ = solve-∀
+  ... | false with () ← subst Data.Bool.Base.T lt (N.<⇒<ᵇ (s≤s p≤Q′))
+
+  -- One coordinate's thresholds sum to its cost.
+  coordinate : ∀ Q p x y → p ≤ Q →
+    upto (λ h → (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 1 else 0)) Q ≡ cost Q p x y
+  coordinate Q p x y p≤Q = trans (upto-cong Q pt) (trans (upto-split p 1 (miss x y + miss x y) Q p≤Q) (fin (x ≟ y)))
+    where
+    pt : ∀ h → (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 1 else 0)
+             ≡ (if p <ᵇ h then 1 else miss x y + miss x y)
+    pt h with p <ᵇ h
+    ... | true = refl
+    ... | false = N.+-identityʳ _
+    upto-cong : ∀ Q {f g : ℕ → ℕ} → (∀ h → f h ≡ g h) → upto f Q ≡ upto g Q
+    upto-cong zero e = refl
+    upto-cong (suc Q) e = cong₂′ (upto-cong Q e) (e (suc Q))
+      where cong₂′ = Relation.Binary.PropositionalEquality.cong₂ _+_
+            import Relation.Binary.PropositionalEquality
+    fin : Relation.Nullary.Decidable.Dec (x ≡ y) → (Q ∸ p) * 1 + p * (miss x y + miss x y) ≡ cost Q p x y
+    fin _ with x ≟ y
+    ... | yes _ = trans (cong₂ _+_ (N.*-identityʳ (Q ∸ p)) (N.*-zeroʳ p)) (N.+-identityʳ (Q ∸ p))
+    ... | no _ = trans (cong₂ _+_ (N.*-identityʳ (Q ∸ p)) (N.*-comm p 2)) (trans (cong ((Q ∸ p) +_) (cong (p +_) (N.+-identityʳ p)))
+                   (trans (sym (N.+-assoc (Q ∸ p) p p)) (cong (_+ p) (N.m∸n+n≡m p≤Q))))
+    import Relation.Nullary.Decidable
+
+thresholds : ∀ {n} Q (ps : Vec ℕ n) → Bounded Q ps → ∀ (r c : Vec A n) →
+  upto (λ h → budget (mask h ps) r c) Q ≡ weighted Q ps r c
+thresholds Q [] [] [] [] = upto-zero Q
+  where
+  upto-zero : ∀ Q → upto (λ _ → 0) Q ≡ 0
+  upto-zero zero = refl
+  upto-zero (suc Q) = N.+-identityʳ (upto (λ _ → 0) Q) ⟨ trans ⟩ upto-zero Q
+    where open import Function.Base using (_⟨_⟩_)
+thresholds Q (p ∷ ps) (b ∷ bs) (x ∷ r) (y ∷ c) =
+  trans (upto-cong′ Q (λ h → split h))
+    (trans (upto-+ (λ h → (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 1 else 0))
+                   (λ h → budget (mask h ps) r c) Q)
+      (cong₂ _+_ (coordinate Q p x y b) (thresholds Q ps bs r c)))
+  where
+  upto-cong′ : ∀ Q {f g : ℕ → ℕ} → (∀ h → f h ≡ g h) → upto f Q ≡ upto g Q
+  upto-cong′ zero e = refl
+  upto-cong′ (suc Q) e = cong₂ _+_ (upto-cong′ Q e) (e (suc Q))
+  split : ∀ h → budget (mask h (p ∷ ps)) (x ∷ r) (y ∷ c)
+              ≡ ((if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 0 else miss x y) + (if p <ᵇ h then 1 else 0)) + budget (mask h ps) r c
+  split h = shuffle₄ (if p <ᵇ h then 0 else miss x y) (errors (mask h ps) r c) (if p <ᵇ h then 1 else 0) (size (mask h ps))
+    where
+    shuffle₄ : ∀ e E s S → (e + E) + (e + E) + (s + S) ≡ (e + e + s) + (E + E + S)
+    shuffle₄ = solve-∀
+
+-- Some threshold trial is within the errors-and-erasures radius.
+complete : ∀ {n} Q d (ps : Vec ℕ n) → Bounded Q ps → ∀ (r c : Vec A n) →
+  weighted Q ps r c < Q * d → Σ ℕ (λ h → h ≤ Q × budget (mask h ps) r c < d)
+complete Q d ps b r c w = search Q (subst (_< Q * d) (sym (thresholds Q ps b r c)) w)
+  where
+  search : ∀ Q′ → upto (λ h → budget (mask h ps) r c) Q′ < Q′ * d → Σ ℕ (λ h → h ≤ Q′ × budget (mask h ps) r c < d)
+  search zero ()
+  search (suc Q′) lt with N.<-≤-connex (budget (mask (suc Q′) ps) r c) d
+  ... | inj₁ small = suc Q′ , N.≤-refl , small
+  ... | inj₂ big = let h , h≤ , ok = search Q′ (N.+-cancelʳ-< _ _ _ (N.<-≤-trans lt′ (N.≤-reflexive (N.+-comm d (Q′ * d)))))
+                   in h , N.m≤n⇒m≤1+n h≤ , ok
+    where
+    -- upto Q′ + d ≤ upto Q′ + B < (1 + Q′)d = d + Q′d.
+    lt′ : upto (λ h → budget (mask h ps) r c) Q′ + d < d + Q′ * d
+    lt′ = N.≤-<-trans (N.+-monoʳ-≤ _ big) lt
