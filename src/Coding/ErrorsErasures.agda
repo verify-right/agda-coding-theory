@@ -146,6 +146,7 @@ open import Data.Nat.Base using (_<ᵇ_)
 import Data.Bool.Base
 open import Data.Vec.Base using (map)
 open import Data.Product.Base using (Σ; _×_; _,_)
+import Data.Empty
 
 mask : ∀ {n} → ℕ → Vec ℕ n → Vec Bool n
 mask h ps = map (λ p → p <ᵇ h) ps
@@ -315,3 +316,76 @@ module GMD {m k} {M : Set m} (encode : M → Vec A k) (d : ℕ) (far : Code.Dist
     acc rewrite ee-complete (mask (suc h′) ps) r x small with weighted Q ps r (encode x) <ᵇ Q * d in lt
     ... | true = refl
     ... | false with () ← subst Data.Bool.Base.T lt (N.<⇒<ᵇ w)
+
+------------------------------------------------------------------------
+-- Concatenated codes. An inner decoder of minimum distance D returns, for
+-- outer position j, a symbol rⱼ at distance δⱼ from the received inner
+-- block, which had eⱼ bit errors. Then δⱼ ≤ eⱼ (the sent inner codeword
+-- is at distance eⱼ), and if rⱼ is wrong, D ≤ eⱼ + δⱼ (two distinct inner
+-- codewords). With reliability pⱼ = D ∸ 2δⱼ, i.e. ρⱼ = max(0, 1 − 2δⱼ/D),
+-- position j costs at most 2eⱼ (`inner-cost`, scaled by Q = D). So
+-- 2·Σⱼ eⱼ < D·d gives W < D·d, and GMD decodes correctly
+-- (`GMD.gmd-correct`). Derived in the arXiv:2603.20156 report; the paper
+-- itself uses max-correlation reliabilities.
+
+reliability : ℕ → ℕ → ℕ
+reliability D δ = D ∸ (δ + δ)
+
+private
+  back : ∀ m t → m ∸ (m ∸ t) ≤ t
+  back m t with N.≤-total t m
+  ... | inj₁ t≤m = N.≤-reflexive (N.m∸[m∸n]≡n t≤m)
+  ... | inj₂ m≤t = N.≤-trans (N.≤-reflexive (cong (m ∸_) (N.m≤n⇒m∸n≡0 m≤t))) m≤t
+
+  regroup : ∀ e δ → (e + δ) + (e + δ) ≡ (e + e) + (δ + δ)
+  regroup = solve-∀
+
+inner-cost : ∀ D δ e x y → δ ≤ e → ((x ≡ y → Data.Empty.⊥) → D ≤ e + δ) → cost D (reliability D δ) x y ≤ e + e
+inner-cost D δ e x y δ≤e wrong with x ≟ y
+... | yes _ = N.≤-trans (back D (δ + δ)) (N.+-mono-≤ δ≤e δ≤e)
+... | no ne with N.≤-total (δ + δ) D
+...   | inj₁ t≤D = N.≤-trans (N.≤-reflexive (sym (N.+-∸-assoc D t≤D)))
+          (N.≤-trans (N.∸-monoˡ-≤ (δ + δ) (N.+-mono-≤ (wrong ne) (wrong ne)))
+            (N.≤-reflexive (trans (cong (_∸ (δ + δ)) (regroup e δ)) (N.m+n∸n≡m (e + e) (δ + δ)))))
+...   | inj₂ D≤t = N.≤-trans (N.≤-reflexive (trans (cong (D +_) (N.m≤n⇒m∸n≡0 D≤t)) (N.+-identityʳ D)))
+          (N.≤-trans (wrong ne) (N.+-monoʳ-≤ e δ≤e))
+
+-- Summed over the outer positions.
+total-errors : ∀ {n} → Vec ℕ n → ℕ
+total-errors [] = 0
+total-errors (e ∷ es) = e + total-errors es
+
+data Inner (D : ℕ) : ∀ {n} → Vec ℕ n → Vec ℕ n → Vec A n → Vec A n → Set a where
+  [] : Inner D [] [] [] []
+  _∷_ : ∀ {n δ e x y} {δs es : Vec ℕ n} {r c : Vec A n} →
+    δ ≤ e × ((x ≡ y → Data.Empty.⊥) → D ≤ e + δ) → Inner D δs es r c → Inner D (δ ∷ δs) (e ∷ es) (x ∷ r) (y ∷ c)
+
+concatenated-cost : ∀ {n} D (δs es : Vec ℕ n) r c → Inner D δs es r c →
+  weighted D (map (reliability D) δs) r c ≤ total-errors es + total-errors es
+concatenated-cost D [] [] [] [] [] = z≤n
+concatenated-cost D (δ ∷ δs) (e ∷ es) (x ∷ r) (y ∷ c) ((δ≤e , wrong) ∷ rest) =
+  N.≤-trans (N.+-mono-≤ (inner-cost D δ e x y δ≤e wrong) (concatenated-cost D δs es r c rest))
+    (N.≤-reflexive (shuffle₂ e e (total-errors es) (total-errors es)))
+
+reliability-bounded : ∀ {n} D (δs : Vec ℕ n) → Bounded D (map (reliability D) δs)
+reliability-bounded D [] = []
+reliability-bounded D (δ ∷ δs) = N.m∸n≤m D (δ + δ) ∷ reliability-bounded D δs
+
+-- Deterministic guarantee: 2·(total inner bit errors) < D·d ⇒ GMD with
+-- reliabilities D ∸ 2δⱼ returns the sent message. For HQC v5 (duplicated
+-- RM(1,7), D = 64·multiplicity; RS(n, k) with d = n − k + 1) the bound is
+--   HQC-1: D = 192, d = 31: fewer than 2976 bit errors in the 17664 used bits;
+--   HQC-3: D = 320, d = 33: fewer than 5280;
+--   HQC-5: D = 320, d = 59: fewer than 9440.
+-- This is a worst-case radius, about twice the hard-decision radius D·d/4;
+-- it says nothing about the probability of exceeding it.
+module Concatenated {m k} {M : Set m} (encode : M → Vec A k) (d : ℕ) (far : Code.DistanceAtLeast encode d)
+                    (ee : Vec Bool k → Vec A k → Maybe M)
+                    (ee-complete : ∀ S r x → budget S r (encode x) < d → ee S r ≡ just x) where
+  open GMD encode d far ee ee-complete using (gmd; gmd-correct)
+
+  concatenated : ∀ D (δs es : Vec ℕ k) r x → Inner D δs es r (encode x) →
+    total-errors es + total-errors es < D * d → gmd D (map (reliability D) δs) r ≡ just x
+  concatenated D δs es r x inner lt =
+    gmd-correct D (map (reliability D) δs) (reliability-bounded D δs) r x
+      (N.≤-<-trans (concatenated-cost D δs es r (encode x) inner) lt)
