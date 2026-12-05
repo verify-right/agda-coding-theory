@@ -236,16 +236,82 @@ thresholds Q (p ∷ ps) (b ∷ bs) (x ∷ r) (y ∷ c) =
 
 -- Some threshold trial is within the errors-and-erasures radius.
 complete : ∀ {n} Q d (ps : Vec ℕ n) → Bounded Q ps → ∀ (r c : Vec A n) →
-  weighted Q ps r c < Q * d → Σ ℕ (λ h → h ≤ Q × budget (mask h ps) r c < d)
+  weighted Q ps r c < Q * d → Σ ℕ (λ h → suc h ≤ Q × budget (mask (suc h) ps) r c < d)
 complete Q d ps b r c w = search Q (subst (_< Q * d) (sym (thresholds Q ps b r c)) w)
   where
-  search : ∀ Q′ → upto (λ h → budget (mask h ps) r c) Q′ < Q′ * d → Σ ℕ (λ h → h ≤ Q′ × budget (mask h ps) r c < d)
+  search : ∀ Q′ → upto (λ h → budget (mask h ps) r c) Q′ < Q′ * d → Σ ℕ (λ h → suc h ≤ Q′ × budget (mask (suc h) ps) r c < d)
   search zero ()
   search (suc Q′) lt with N.<-≤-connex (budget (mask (suc Q′) ps) r c) d
-  ... | inj₁ small = suc Q′ , N.≤-refl , small
+  ... | inj₁ small = Q′ , N.≤-refl , small
   ... | inj₂ big = let h , h≤ , ok = search Q′ (N.+-cancelʳ-< _ _ _ (N.<-≤-trans lt′ (N.≤-reflexive (N.+-comm d (Q′ * d)))))
                    in h , N.m≤n⇒m≤1+n h≤ , ok
     where
     -- upto Q′ + d ≤ upto Q′ + B < (1 + Q′)d = d + Q′d.
     lt′ : upto (λ h → budget (mask h ps) r c) Q′ + d < d + Q′ * d
     lt′ = N.≤-<-trans (N.+-monoʳ-≤ _ big) lt
+
+------------------------------------------------------------------------
+-- Generalized minimum-distance decoding as a combinator.
+--
+-- Given any errors-and-erasures decoder `ee` that is complete within the
+-- radius (2E + |S| < d ⇒ ee S r = just x), `gmd` tries S_h for
+-- h = Q, Q − 1, …, 1 and returns the first candidate whose weighted
+-- distance is below Q·d. If the sent word has W < Q·d, `gmd` returns it
+-- (`gmd-correct`): `complete` provides a trial that finds it and
+-- `Weighted.unique` rules out every other accepted candidate. A trial
+-- passing its own radius check is not enough (see
+-- `Coding.Examples.ErrorsErasures`).
+
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (_≡ᵇ_)
+
+module GMD {m k} {M : Set m} (encode : M → Vec A k) (d : ℕ) (far : Code.DistanceAtLeast encode d)
+           (ee : Vec Bool k → Vec A k → Maybe M)
+           (ee-complete : ∀ S r x → budget S r (encode x) < d → ee S r ≡ just x) where
+
+  accept : ℕ → Vec ℕ k → Vec A k → Maybe M → Maybe M
+  accept Q ps r nothing = nothing
+  accept Q ps r (just y) = if weighted Q ps r (encode y) <ᵇ Q * d then just y else nothing
+
+  -- Trials h = H, …, 1; first accepted candidate.
+  scan : ℕ → ℕ → Vec ℕ k → Vec A k → Maybe M
+  scan Q zero ps r = nothing
+  scan Q (suc h) ps r with accept Q ps r (ee (mask (suc h) ps) r)
+  ... | just y = just y
+  ... | nothing = scan Q h ps r
+
+  gmd : ℕ → Vec ℕ k → Vec A k → Maybe M
+  gmd Q = scan Q Q
+
+  private
+    -- An accepted candidate passes the weighted test.
+    accepted : ∀ Q ps r o y → accept Q ps r o ≡ just y → weighted Q ps r (encode y) < Q * d
+    accepted Q ps r (just y′) y e with weighted Q ps r (encode y′) <ᵇ Q * d in lt
+    accepted Q ps r (just y′) y refl | true = N.<ᵇ⇒< _ _ (subst Data.Bool.Base.T (sym lt) _)
+
+    -- Whatever scan returns passes the weighted test.
+    scan-sound : ∀ Q h ps r y → scan Q h ps r ≡ just y → weighted Q ps r (encode y) < Q * d
+    scan-sound Q (suc h) ps r y e with accept Q ps r (ee (mask (suc h) ps) r) in a
+    scan-sound Q (suc h) ps r y refl | just y′ = accepted Q ps r (ee (mask (suc h) ps) r) y′ a
+    ... | nothing = scan-sound Q h ps r y e
+
+    -- If trial h′ ≤ h accepts x, scan returns something.
+    scan-finds : ∀ Q h ps r x h′ → h′ ≤ h → 1 ≤ h′ → accept Q ps r (ee (mask h′ ps) r) ≡ just x →
+      Σ M (λ y → scan Q h ps r ≡ just y)
+    scan-finds Q zero ps r x zero z≤n () acc
+    scan-finds Q (suc h) ps r x h′ h′≤ one acc with accept Q ps r (ee (mask (suc h) ps) r) in a
+    ... | just y = y , refl
+    ... | nothing with N.m≤n⇒m<n∨m≡n h′≤
+    ...   | inj₁ (s≤s h′≤h) = scan-finds Q h ps r x h′ h′≤h one acc
+    ...   | inj₂ refl with () ← trans (sym a) acc
+
+  gmd-correct : ∀ Q (ps : Vec ℕ k) → Bounded Q ps → ∀ r x → weighted Q ps r (encode x) < Q * d → gmd Q ps r ≡ just x
+  gmd-correct Q ps b r x w with complete Q d ps b r (encode x) w
+  ... | h′ , h′≤Q , small =
+    let y , found = scan-finds Q Q ps r x (suc h′) h′≤Q (s≤s z≤n) acc
+    in trans found (cong just (Weighted.unique encode d far Q ps b r y x (scan-sound Q Q ps r y found) w))
+    where
+    acc : accept Q ps r (ee (mask (suc h′) ps) r) ≡ just x
+    acc rewrite ee-complete (mask (suc h′) ps) r x small with weighted Q ps r (encode x) <ᵇ Q * d in lt
+    ... | true = refl
+    ... | false with () ← subst Data.Bool.Base.T lt (N.<⇒<ᵇ w)
