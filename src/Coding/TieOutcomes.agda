@@ -111,9 +111,7 @@ bonferroni {suc k} c with c zero
 -- Summing over patterns.
 
 -- Σ_{x ∈ xs} g(x).
-total : ∀ {A : Set} → (A → ℕ) → List A → ℕ
-total g [] = 0
-total g (x ∷ xs) = g x + total g xs
+open import Probability.FixedWeight public using (total)
 
 total-mono : ∀ {A : Set} {g h : A → ℕ} → (∀ x → g x ≤ h x) → ∀ xs → total g xs ≤ total h xs
 total-mono le [] = z≤n

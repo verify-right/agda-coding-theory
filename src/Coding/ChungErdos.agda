@@ -124,16 +124,8 @@ integer-square r k with NP.≤-total k r
     eq : ∀ r d → r * suc r + (r + suc d) * (r + suc d) ≡ (2 * r * (r + suc d) + (r + suc d)) + (d * suc d)
     eq = solve-∀
 
-total-scale : ∀ {A : Set} (a : ℕ) (f : A → ℕ) xs → total (λ x → a * f x) xs ≡ a * total f xs
-total-scale a f [] = sym (NP.*-zeroʳ a)
-total-scale a f (x ∷ xs) = trans (cong (a * f x +_) (total-scale a f xs)) (sym (NP.*-distribˡ-+ a (f x) (total f xs)))
-
-total-+ : ∀ {A : Set} (f g : A → ℕ) xs → total (λ x → f x + g x) xs ≡ total f xs + total g xs
-total-+ f g [] = refl
-total-+ f g (x ∷ xs) = trans (cong (f x + g x +_) (total-+ f g xs)) (swap (f x) (g x) _ _)
-  where
-  swap : ∀ a b c d → (a + b) + (c + d) ≡ (a + c) + (b + d)
-  swap = solve-∀
+open import Probability.ListTotals using (total-scale)
+open import Probability.FixedWeight using (total-+)
 
 ------------------------------------------------------------------------
 -- Cauchy–Schwarz for weights supported on {b = 1}, in ℕ.
