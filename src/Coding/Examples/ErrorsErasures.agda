@@ -46,3 +46,32 @@ threshold-1 : mask 1 ρ ≡ first-two
 threshold-1 = refl
 threshold-budget : budget (mask 1 ρ) r c₁ ≡ 2
 threshold-budget = refl
+
+------------------------------------------------------------------------
+-- End-to-end GMD on the repetition code with the search decoder.
+open import Data.Vec.Base using (Vec; replicate)
+open import Data.List.Base using (List)
+import Data.List.Base as L
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Maybe.Base using (just)
+open import Data.Nat.Base using (_<_; s≤s; z≤n)
+open import Coding.UniqueDecoding _≟_ using (module Code)
+open import Coding.HammingDistance _≟_ using (distance)
+open import Coding.ErrorsErasuresSearch _≟_ using (module Search)
+open import Coding.ErrorsErasures _≟_ using (module GMD)
+
+encode : Bool → Vec Bool 3
+encode b = replicate 3 b
+
+far : Code.DistanceAtLeast encode 3
+far false false _ = refl
+far true true _ = refl
+far false true (s≤s (s≤s (s≤s ())))
+far true false (s≤s (s≤s (s≤s ())))
+
+open Search encode 3 far (false L.∷ true L.∷ L.[]) (λ { false → here refl ; true → there (here refl) })
+open GMD encode 3 far decode complete using (gmd)
+
+-- Reliabilities (0, 0, 1), Q = 1: GMD returns 111.
+gmd-example : gmd 1 ρ r ≡ just true
+gmd-example = refl
