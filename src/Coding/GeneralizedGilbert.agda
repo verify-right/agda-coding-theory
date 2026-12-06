@@ -17,7 +17,6 @@ import Data.Fin.Properties as F
 open import Coding.SyndromeSearch using (exists?)
 import Coding.GilbertConstruction as G
 import Coding.SubspaceExtension
-import Algebra.Properties.CommutativeSemigroup Coding.Binary.Law.+-commutativeSemigroup as M
 
 Difference : Word n → Set
 Difference u = Σ (Word n) (λ a → E a × Σ (Word n) (λ b → E b × u ≐ (a ⊞ b)))
@@ -49,28 +48,19 @@ Code : Word n → Set
 Code = Construction.Code.carrier constructed
 
 -- Equal received words from two codeword/error pairs force equal codewords.
+open import Data.Unit.Base using (⊤; tt)
+import Coding.ContextualCorrection as CC
+module OneContext = CC {Context = ⊤} (λ _ → E) Code
+
 unique-correction : ∀ c d a b → Code c → Code d → E a → E b →
   (c ⊞ a) ≐ (d ⊞ b) → c ≐ d
-unique-correction c d a b cc cd ea eb received i = Coding.Binary.xor-zero (c i) (d i) (safe i)
-  where
-  same : (c ⊞ d) ≐ (a ⊞ b)
-  same j = Coding.Binary.xor-zero (c j xor d j) (a j xor b j)
-    (trans (M.medial (c j) (d j) (a j) (b j))
-      (trans (cong (_xor (d j xor b j)) (received j)) (B.xor-same (d j xor b j))))
-  safe : (c ⊞ d) ≐ zero
-  safe = Construction.Code.avoids constructed _
-    (Coding.SubspaceExtension.Subspace.closed (Construction.Code.space constructed) cc cd)
-    (a , ea , b , eb , same)
+unique-correction = OneContext.sufficient
+  (Coding.SubspaceExtension.Subspace.closed (Construction.Code.space constructed))
+  (λ _ → Construction.Code.avoids constructed) tt
 
 -- Conversely, unique correction forces every forbidden difference in
 -- a code containing zero to vanish. Closure is unnecessary here.
 avoidance-necessary : (C : Word n → Set) → C zero →
   (∀ c d a b → C c → C d → E a → E b → (c ⊞ a) ≐ (d ⊞ b) → c ≐ d) →
   ∀ c → C c → Difference c → c ≐ zero
-avoidance-necessary C cz correct c cc (a , ea , b , eb , sum) =
-  correct c zero a b cc cz ea eb received
-  where
-  received : (c ⊞ a) ≐ (zero ⊞ b)
-  received i = trans (cong (_xor a i) (sum i))
-    (trans (B.xor-comm (a i xor b i) (a i))
-      (trans (sym (B.xor-assoc (a i) (a i) (b i))) (cong (_xor b i) (B.xor-same (a i)))))
+avoidance-necessary C cz correct = CC.necessary (λ _ → E) C cz (λ _ → correct) tt
