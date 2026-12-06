@@ -9,10 +9,10 @@ open import Data.Nat.Base using (ℕ; zero; suc; _≤_; _+_; _<_)
 import Data.Nat.Properties as N
 import Data.Vec.Base as V
 import Data.Vec.Properties as VP
-open import Data.List.Base using (List; []; _∷_; _++_; map; filter)
+open import Data.List.Base using (List; []; _∷_; filter)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; subst; trans; sym)
@@ -25,14 +25,13 @@ import Coding.WeightLex as Lex
 
 Bits = V.Vec Bool
 
+open import Probability.Finite using (Finite; vectors≡; bool)
+
 words : ∀ n → List (Bits n)
-words zero = V.[] ∷ []
-words (suc n) = map (false V.∷_) (words n) ++ map (true V.∷_) (words n)
+words n = Finite.elements (vectors≡ bool n)
 
 listed : ∀ {n} (x : Bits n) → x ∈ words n
-listed V.[] = here refl
-listed (false V.∷ x) = ∈-++⁺ˡ (∈-map⁺ (false V.∷_) (listed x))
-listed (true V.∷ x) = ∈-++⁺ʳ _ (∈-map⁺ (true V.∷_) (listed x))
+listed {n} = Finite.listed (vectors≡ bool n)
 
 module Table {m n} (H : Matrix m n) where
   syndrome : Bits n → Bits m
