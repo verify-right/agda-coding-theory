@@ -151,6 +151,17 @@ Selecting output coordinates composes with the $A_a$. Only the sources are indep
 | `dfr-dominated` | For independent positions, replacing each state law by a dominating one cannot decrease the failure probability (the paper's Proposition 6). The proof is the hybrid argument of agda-probability `Probability.Dominance`. The state laws are natural-number weights, so they are nonnegative. In the paper this needs a condition on the inner failure bound $\bar P_{\mathrm{in}}$ of its Theorem 2. |
 
 [Examples/PartitionErasures.agda](src/Coding/Examples/PartitionErasures.agda) computes the kept errors for three positions with one erasure by `refl`.
+## Shamir secret sharing
+
+[Shamir.agda](src/Coding/Shamir.agda) implements Shamir's scheme ([CACM 22(11), 1979](https://doi.org/10.1145/359168.359176)) over a commutative ring. The secret $s$ is the constant coefficient of $s+a_1X+\dots+a_kX^k$, and the shares are its values at nonzero, pairwise distinct nodes. The proofs reuse agda-polynomial-algebra's Newton interpolation. Inverses of node differences are supplied as data, so no field is needed.
+
+| Agda | Statement |
+|---|---|
+| `reconstruct-correct` | $k+1$ shares determine $s$; this is `Newton.recover` at the constant coefficient. |
+| `share-+`, `reconstruct-+` | Sharing and reconstruction are linear. |
+| `simulate-shares`, `simulate-unique` | For each secret $s$, the map $(a_1,\dots,a_k)\mapsto$ (shares at $k$ nodes) is a bijection with explicit inverse `simulate s`, built by interpolating through $(0,s)$ and the shares. |
+
+The bijection gives perfect privacy. Over a finite ring with uniform coefficients, every $k$-tuple of shares has probability $|R|^{-k}$, whatever the secret. This counting step is stated in prose, not in Agda. [Examples/Shamir.agda](src/Coding/Examples/Shamir.agda) works over $\mathbb Z/7$ with threshold 2. It shares $5$ with the polynomial $5+2X$ and reconstructs it from two shares. It also counts that, for each pair $(s,y)$, exactly one coefficient gives share $y$ at node 3. Shares are codewords of a Reed–Solomon code ([McEliece and Sarwate, CACM 24(9), 1981](https://doi.org/10.1145/358746.358762)). Robust reconstruction with an RS decoder is not formalized here.
 
 ## Provenance
 
