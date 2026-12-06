@@ -29,12 +29,12 @@
 -- polynomials).
 module Coding.SourceCharacters where
 
-open import Data.Bool.Base using (true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Nat.Base as ℕ using (ℕ; _≡ᵇ_; _^_)
 open import Data.Integer.Base as ℤ using (ℤ; +_; 0ℤ; 1ℤ; _*_)
 import Data.Integer.Properties as ZP
 open import Data.Integer.Tactic.RingSolver using (solve-∀)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂)
 open import Coding.Binary using (Word; Matrix; dot; apply; tr; _⊞_; dot-add)
 open import Coding.Krawtchouk using (total; total-cong; total-scale; ε; ε-xor; scale-if; krawtchouk)
 open import Coding.CosetEnumerator using (null; total-swap; total-if; orthogonality)
@@ -150,3 +150,105 @@ private
 
     fourier : total 4 (λ u → ε (dot u ((λ _ → false) ⊞ y)) * product S u) ≡ + 32
     fourier = refl
+
+------------------------------------------------------------------------
+-- Moments of the weight.
+--
+-- With s(y) = Σ_i (−1)^(y_i) = m − 2|y|, the power s(y)^r expands over
+-- r-tuples of coordinates (`moment`):
+--   Σ_{x₁,…} (−1)^(M·Y) s(Y)^r = Φ_r(M),
+--   Φ₀(M) = Σ_{x₁,…} (−1)^(M·Y),   Φ_{r+1}(M) = Σ_i Φ_r(M ⊕ δᵢ),
+-- so every raw moment of the weight of Y is a finite combination of
+-- joint characters, each a product of Krawtchouk values (`product-law`).
+-- With M = 0: Σ (m − 2|Y|)^r = Σ_{i₁,…,i_r} Π_a K_{k_a}(|A_aᵀ(δ_{i₁} ⊕ … ⊕ δ_{i_r})|; n_a).
+
+open import Data.Fin.Base using (Fin)
+open import Data.List.Base using (List; []; _∷_)
+import Data.List.Base
+open import Coding.Krawtchouk using (listSum)
+open import Coding.Binary using (delta)
+
+-- Σ_{i < m} f(i), as a list sum.
+coordinates : ∀ m → List (Fin m)
+coordinates m = Data.List.Base.allFin m
+
+spin : ∀ {m} → Word m → ℤ
+spin {m} y = listSum (λ i → ε (y i)) (coordinates m)
+
+_^ℤ_ : ℤ → ℕ → ℤ
+a ^ℤ ℕ.zero = 1ℤ
+a ^ℤ ℕ.suc r = a * (a ^ℤ r)
+
+Φ : ∀ {m} → Sources m → Word m → ℕ → Word m → ℤ
+Φ S c ℕ.zero M = signed S c M
+Φ {m} S c (ℕ.suc r) M = listSum (λ i → Φ S c r (M ⊞ delta i)) (coordinates m)
+
+private
+  open import Coding.CosetEnumerator using (total-add)
+  open import Coding.Krawtchouk using (total-zero)
+  open import Coding.Binary using (dot-add-left; dot-unit; dot-comm)
+
+  listSum-cong : ∀ {I : Set} {f g : I → ℤ} → (∀ i → f i ≡ g i) → ∀ is → listSum f is ≡ listSum g is
+  listSum-cong e [] = refl
+  listSum-cong e (i ∷ is) = cong₂ ℤ._+_ (e i) (listSum-cong e is)
+
+  listSum-scale : ∀ {I : Set} (a : ℤ) (f : I → ℤ) is → listSum (λ i → a * f i) is ≡ a * listSum f is
+  listSum-scale a f [] = sym (ZP.*-zeroʳ a)
+  listSum-scale a f (i ∷ is) = trans (cong (λ t → a * f i ℤ.+ t) (listSum-scale a f is)) (sym (ZP.*-distribˡ-+ a (f i) _))
+
+  listSum-scaleʳ : ∀ {I : Set} (a : ℤ) (f : I → ℤ) is → listSum (λ i → f i * a) is ≡ listSum f is * a
+  listSum-scaleʳ a f is = trans (listSum-cong (λ i → ZP.*-comm (f i) a) is) (trans (listSum-scale a f is) (ZP.*-comm a _))
+
+  if-+ : ∀ (b : Bool) (u v : ℤ) → (if b then u ℤ.+ v else 0ℤ) ≡ (if b then u else 0ℤ) ℤ.+ (if b then v else 0ℤ)
+  if-+ false u v = refl
+  if-+ true u v = refl
+
+  sum-cong : ∀ {m} (S : Sources m) {f g : Word m → ℤ} → (∀ z → f z ≡ g z) → ∀ c → sum S f c ≡ sum S g c
+  sum-cong [] e c = e c
+  sum-cong (source n A k S) e c = total-cong n (λ x → cong (λ t → if weight x ≡ᵇ k then t else 0ℤ) (sum-cong S e _))
+
+  sum-zero : ∀ {m} (S : Sources m) c → sum S (λ _ → 0ℤ) c ≡ 0ℤ
+  sum-zero [] c = refl
+  sum-zero (source n A k S) c = trans (total-cong n (λ x → cong (λ t → if weight x ≡ᵇ k then t else 0ℤ) (sum-zero S _) |> λ e → trans e (z (weight x ≡ᵇ k)))) (total-zero n)
+    where
+    _|>_ : ∀ {A B : Set} → A → (A → B) → B
+    a |> f = f a
+    z : ∀ b → (if b then 0ℤ else 0ℤ) ≡ 0ℤ
+    z false = refl
+    z true = refl
+
+  sum-add : ∀ {m} (S : Sources m) (f g : Word m → ℤ) c → sum S (λ z → f z ℤ.+ g z) c ≡ sum S f c ℤ.+ sum S g c
+  sum-add [] f g c = refl
+  sum-add (source n A k S) f g c =
+    trans (total-cong n (λ x → trans (cong (λ t → if weight x ≡ᵇ k then t else 0ℤ) (sum-add S f g _)) (if-+ (weight x ≡ᵇ k) _ _)))
+          (total-add n _ _)
+
+  sum-list : ∀ {m} {I : Set} (S : Sources m) (f : I → Word m → ℤ) is c →
+    sum S (λ z → listSum (λ i → f i z) is) c ≡ listSum (λ i → sum S (f i) c) is
+  sum-list S f [] c = sum-zero S c
+  sum-list S f (i ∷ is) c = trans (sum-add S (f i) _ c) (cong (λ t → sum S (f i) c ℤ.+ t) (sum-list S f is c))
+
+  -- (−1)^(M·y)·s(y) = Σ_i (−1)^((M ⊕ δᵢ)·y).
+  spin-step : ∀ {m} (M y : Word m) → ε (dot M y) * spin y ≡ listSum (λ i → ε (dot (M ⊞ delta i) y)) (coordinates m)
+  spin-step {m} M y = trans (sym (listSum-scale (ε (dot M y)) _ (coordinates m)))
+    (listSum-cong (λ i → sym (trans (cong ε (trans (dot-add-left M (delta i) y) (cong (dot M y Coding.Binary.xor_) (trans (dot-comm (delta i) y) (dot-unit y i)))))
+                                    (ε-xor (dot M y) (y i)))) (coordinates m))
+    where import Coding.Binary
+
+moment : ∀ {m} (S : Sources m) c r M → sum S (λ y → ε (dot M y) * (spin y ^ℤ r)) c ≡ Φ S c r M
+moment S c ℕ.zero M = sum-cong S (λ y → ZP.*-identityʳ _) c
+moment {m} S c (ℕ.suc r) M =
+  trans (sum-cong S pt c) (trans (sum-list S _ (coordinates m) c) (listSum-cong (λ i → moment S c r (M ⊞ delta i)) (coordinates m)))
+  where
+  pt : ∀ y → ε (dot M y) * (spin y * (spin y ^ℤ r)) ≡ listSum (λ i → ε (dot (M ⊞ delta i) y) * (spin y ^ℤ r)) (coordinates m)
+  pt y = trans (sym (ZP.*-assoc (ε (dot M y)) (spin y) _))
+    (trans (cong (_* (spin y ^ℤ r)) (spin-step M y)) (sym (listSum-scaleʳ (spin y ^ℤ r) _ (coordinates m))))
+
+-- In the example above (shift and identity, weight 1 each), Y = 0 for the
+-- 4 pairs with shift·x₁ = x₂ and |Y| = 2 otherwise, so
+-- Σ (4 − 2|Y|)² = 4·16 = 64, and Φ₂(0) gives the same value.
+private
+  second : Φ Example.S (λ _ → false) 2 (λ _ → false) ≡ + 64
+  second = refl
+  second-direct : sum Example.S (λ y → spin y ^ℤ 2) (λ _ → false) ≡ + 64
+  second-direct = refl
