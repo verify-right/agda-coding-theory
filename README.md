@@ -173,3 +173,9 @@ The bijection gives perfect privacy. [ShamirPrivacy.agda](src/Coding/ShamirPriva
 | `Coding.CommutingShifts` | agda-qec `vector-decoders` (`a2bce13`) `src/Coding/CommutingShifts.agda`, from Quest 26 | Unchanged. |
 | `Coding.BinaryDistance` | New | Relates `Coding.Binary` words to `Coding.HammingDistance`. |
 | `Coding.ParityFilter` | Quest 22 `Bridges/ParityFilter.agda` | `allZero` and its two lemmas replaced by the standard library's decision procedure; the Hamming matrix is defined here (it equals agda-qec's `Coding.Hamming.H`). |
+
+[AgreementList.agda](src/Coding/AgreementList.agda) proves a finite
+pairwise-agreement list bound over any alphabet with decidable equality, using
+constructive incidence selection and Cauchy–Schwarz. The
+[agreement tutorial](docs/agreement-list-bound.md) states the hypotheses and
+explains the remaining evaluation-code specialization.
