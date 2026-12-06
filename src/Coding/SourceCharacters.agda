@@ -116,6 +116,30 @@ walsh {m} S c y = trans (inversion S c y) (total-cong m (λ u →
   where import Data.Bool.Properties
 
 ------------------------------------------------------------------------
+-- Expectations in the Walsh basis. For any test function f on 𝔽₂ᵐ,
+--   2ᵐ · Σ_y f(y)·N(S, c, y) = Σ_u f̂_c(u) · Π_a K_{k_a}(|A_aᵀu|; n_a),
+--   f̂_c(u) = Σ_y f(y)·(−1)^(u·(c ⊕ y))                    (`expectation`).
+-- Dividing by 2ᵐ·Π_a C(n_a, k_a), the expectation of any function of the noise is a finite
+-- combination of joint characters, with no independence of output
+-- coordinates. For a product f = Π_i f_i over disjoint coordinate blocks,
+-- f̂ factorizes into the block transforms, so only masks u supported on
+-- the blocks where f_i is non-constant contribute.
+expectation : ∀ {m} (S : Sources m) c (f : Word m → ℤ) →
+  + (2 ^ m) * total m (λ y → f y * fibre S c y)
+    ≡ total m (λ u → total m (λ y → f y * ε (dot u (c ⊞ y))) * product S u)
+expectation {m} S c f =
+  trans (sym (total-scale m (+ (2 ^ m)) _))
+  (trans (total-cong m (λ y → trans (re (+ (2 ^ m)) (f y) (fibre S c y))
+                               (trans (cong (f y *_) (walsh S c y)) (sym (total-scale m (f y) _)))))
+  (trans (total-swap m m _)
+         (total-cong m (λ u → trans (total-cong m (λ y → re₂ (f y) (ε (dot u (c ⊞ y))) (product S u)))
+                                  (trans (total-scale m (product S u) _) (ZP.*-comm (product S u) _))))))
+  where
+  re : ∀ a b c → a * (b * c) ≡ b * (a * c)
+  re = solve-∀
+  re₂ : ∀ a b c → a * (b * c) ≡ c * (a * b)
+  re₂ = solve-∀
+
 -- Example: m = 4, sources (shift, weight 1) and (identity, weight 1),
 -- c = 0, y = 1100. The pairs (x₁, x₂) with shift·x₁ ⊕ x₂ = 1100 are
 -- x₁ = e₁, x₂ = e₀ and x₁ = e₂, x₂ = e₁ (x ↦ shift·x moves e_{i+1} to e_i),
