@@ -9,7 +9,7 @@ module Coding.LeaderShells {m n} (H : Matrix m n) where
 open import Coding.SyndromeSearch using (Bits; module Table)
 open Table H
 open import Coding.LeaderClosure H using (IsLeader; subset-downward)
-open import Probability.AdjacentShells using (Increasing; shell; adjacent)
+open import Probability.AdjacentShells using (Increasing; shell; size; adjacent; average-monotone)
 open import Data.Bool.Base using (Bool; false; true)
 import Data.Bool.Properties as B
 open import Data.List.Base as L using (List; []; _∷_; _++_)
@@ -59,3 +59,8 @@ uncorrectable z o = shell z o bad
 
 shell-monotone : ∀ z o → suc z * uncorrectable (suc z) o ≤ suc o * uncorrectable z (suc o)
 shell-monotone z o = adjacent z o bad up
+
+-- At length n these are exact failure counts times the opposite shell size.
+failure-fraction-monotone : ∀ z o → uncorrectable (suc z) o * size z (suc o)
+                                   ≤ uncorrectable z (suc o) * size (suc z) o
+failure-fraction-monotone z o = average-monotone z o bad up
