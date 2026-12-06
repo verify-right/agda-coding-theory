@@ -91,3 +91,59 @@ module _ {A} (eq : DecidableEquality A) (p : Distances A) where
   ... | yes _ | no _ = z≤n
   ... | no _ | yes _ = N.≤-refl
   ... | no ne | no pos = ⊥-elim (pos (wrong-sign a ne))
+
+-- Translating the received word by a codeword permutes the candidate
+-- labels and preserves their distances. The hard winners may differ at a
+-- tie. In that case both reliabilities are zero.
+module Relabel {A B : Set} (eq : DecidableEquality B)
+  (p : Distances A) (q : Distances B)
+  (f : A → B) (back : B → A) (left : ∀ a → back (f a) ≡ a)
+  (right : ∀ b → f (back b) ≡ b)
+  (preserves : ∀ a → Distances.dist q (f a) ≡ Distances.dist p a) where
+  private
+    module P = Distances p
+    module Q = Distances q
+
+    reverse-score : ∀ b → P.dist (back b) ≡ Q.dist b
+    reverse-score b = trans (sym (preserves _)) (cong Q.dist (right b))
+
+    injective : ∀ {a b} → f a ≡ f b → a ≡ b
+    injective {a} {b} e = trans (sym (left a)) (trans (cong back e) (left b))
+
+    runner-distance : ∀ a → Q.dist (Q.rival (f a)) ≡ P.dist (P.rival a)
+    runner-distance a = N.≤-antisym
+      (subst (Q.dist r Nat.≤_) (preserves (P.rival a)) (Q.runner-up (f a) _ (λ h → P.different a (injective h))))
+      (subst (P.dist (P.rival a) Nat.≤_) (reverse-score r) (P.runner-up a (back r) (λ h → Q.different (f a) (trans (sym (right r)) (cong f h)))))
+      where r = Q.rival (f a)
+
+  translated-margin : ∀ a → Q.margin (f a) ≡ P.margin a
+  translated-margin a = cong₂ _⊖_ (runner-distance a) (preserves a)
+
+  private
+    same-distance : Q.dist (f P.winner) ≡ Q.dist Q.winner
+    same-distance = N.≤-antisym
+      (subst (λ z → Q.dist (f P.winner) Nat.≤ z) (reverse-score Q.winner)
+        (subst (λ z → z Nat.≤ P.dist (back Q.winner)) (sym (preserves P.winner)) (P.nearest _)))
+      (Q.nearest _)
+
+    tied : Q.winner ≢ f P.winner → Q.reliability ≡ 0ℤ
+    tied ne = trans (cong (_⊖ Q.dist Q.winner) run) (I.n⊖n≡0 (Q.dist Q.winner))
+      where
+      run = N.≤-antisym (subst (Q.dist (Q.rival Q.winner) Nat.≤_) same-distance
+              (Q.runner-up Q.winner _ (λ h → ne (sym h)))) (Q.nearest _)
+
+  reliability-invariant : Q.reliability ≡ P.reliability
+  reliability-invariant with eq Q.winner (f P.winner)
+  ... | yes h = trans (cong Q.margin h) (translated-margin _)
+  ... | no ne = trans (tied ne) (trans (sym zero-gap) (translated-margin _))
+    where
+    zero-gap = trans (cong₂ _⊖_ (Q.wrong-min _ ne) same-distance) (I.n⊖n≡0 (Q.dist Q.winner))
+
+  partial-equivariant : ∀ t → Q.partial (suc t) ≡ M.map f (P.partial (suc t))
+  partial-equivariant t with + suc t I.≤? Q.reliability | + suc t I.≤? P.reliability
+  ... | no _ | no _ = refl
+  ... | no reject | yes keep = ⊥-elim (reject (subst (+ suc t Z.≤_) (sym reliability-invariant) keep))
+  ... | yes keep | no reject = ⊥-elim (reject (subst (+ suc t Z.≤_) reliability-invariant keep))
+  ... | yes keep | yes _ with eq Q.winner (f P.winner)
+  ...   | yes h = cong just h
+  ...   | no ne = ⊥-elim (I.<⇒≱ (+<+ (s≤s z≤n)) (subst (+ suc t Z.≤_) (tied ne) keep))
