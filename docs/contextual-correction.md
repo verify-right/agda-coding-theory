@@ -32,5 +32,11 @@ establishes uniqueness; it does not construct an efficient decoder or
 establish a probability of decoding failure. The generalized Gilbert
 construction specializes it to a single context.
 
+`Coding.ImageGilbert` adapts the Gilbert scan to a decidable Boolean set of
+finite vectors. It converts the predicate to functional words and proves that
+the scan's forbidden-set count agrees with the vector count. The caller must
+provide membership of the zero vector. This lets applications use their
+existing finite image counts directly.
+
 As an exercise, replace the two singleton error families by the same set
 `{0,1}`. Which codeword violates the criterion?
