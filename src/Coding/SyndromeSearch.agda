@@ -21,6 +21,7 @@ import Data.List.Extrema as Extrema
 open import Coding.Binary using (Word; Matrix; _≐_; _⊞_; apply; apply-cong; Kernel; syndrome-add; syndrome-coset)
 import Coding.SyndromeLeader as SL
 import Coding.BinaryDistance as HD
+import Coding.WeightLex as Lex
 
 Bits = V.Vec Bool
 
@@ -97,7 +98,11 @@ module Table {m n} (H : Matrix m n) where
     ... | true | false = refl
     ... | true | true = refl
 
-  module Minimum = Optimum N.≤-totalOrder (HD.weight false)
+  module Minimum where
+    module Ranked = Optimum Lex.order Lex.rank
+    open Ranked public hiding (optimal)
+    optimal : ∀ {s} x → syndrome x ≡ s → HD.weight false (leader s) ≤ HD.weight false x
+    optimal x eq = Lex.weight-order (Ranked.optimal x eq)
   open Minimum using (wordLeader; module D; image; optimal; residual)
 
   nearest : ∀ y c → Kernel H c →
