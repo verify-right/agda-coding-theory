@@ -50,6 +50,65 @@ module Channel (mass : Bits n → ℕ) where
   open OrderedChannel N.≤-totalOrder mass public
   open Sum (λ f → total f (words n)) (λ p → total-mono p (words n)) public
 
+  module Pairs (decoder : Word n → Word n) where
+    private
+      open import Probability.Finite using (Finite; vectors≡; bool; total-swap; module Map)
+      open import Relation.Nullary.Decidable using (does)
+      open import Data.Bool.Base using (if_then_else_; _xor_; true)
+      import Data.Bool.Properties as B
+      F = vectors≡ bool n
+      module W = Finite F
+
+      out : Bits n → Bits n
+      out y = V.tabulate (decoder (V.lookup y))
+
+      shift : Bits n → Bits n → Bits n
+      shift c y = V.tabulate (V.lookup y ⊞ V.lookup c)
+
+      cancel : ∀ (c y : Bits n) → shift c (shift c y) ≡ y
+      cancel c y = trans (VP.tabulate-cong point) (VP.tabulate∘lookup y)
+        where
+        bit-cancel : ∀ a b → (a xor b) xor b ≡ a
+        bit-cancel a b = trans (B.xor-assoc a b b)
+          (trans (cong (a xor_) (B.xor-same b)) (B.xor-identityʳ a))
+        point = λ i → trans (cong (_xor V.lookup c i) (VP.lookup∘tabulate (V.lookup y ⊞ V.lookup c) i))
+                            (bit-cancel (V.lookup y i) (V.lookup c i))
+
+      received : Bits n → Bits n → ℕ
+      received y c = if does (out y W.≟ c) then mass (shift c y) else 0
+
+      row : ∀ y → W.sum (received y) ≡ likelihood (V.lookup y) (decoder (V.lookup y))
+      row y = trans (W.pick (λ c → mass (shift c y)) (cong _) (out y))
+        (cong mass (VP.tabulate-cong (λ i → cong (V.lookup y i xor_) (VP.lookup∘tabulate (decoder (V.lookup y)) i))))
+
+    -- For each possible sent word, sum the masses of exactly the errors
+    -- on which the decoder returns it. A codeword-valued decoder makes
+    -- every non-codeword row zero.
+    success : Bits n → Bits n → ℕ
+    success c e = if does (out (shift c e) W.≟ c) then mass e else 0
+
+    by-message : ℕ
+    by-message = W.sum (λ c → W.sum (success c))
+
+    reindex : by-message ≡ joint-success decoder
+    reindex = trans (W.sum-cong column)
+      (trans (total-swap (λ c y → received y c) (words n) (words n)) (W.sum-cong row))
+      where
+      column : ∀ c → W.sum (success c) ≡ W.sum (λ y → received y c)
+      column c = trans (W.sum-cong point) (I.preserves refl (λ y → received y c) (cong _))
+        where
+        inj : ∀ {y z} → shift c y ≡ shift c z → y ≡ z
+        inj {y} {z} eq = trans (sym (cancel c y)) (trans (cong (shift c) eq) (cancel c z))
+        module I = Map.Injective F F (shift c) (cong (shift c)) inj
+        point : ∀ e → success c e ≡ received (shift c e) c
+        point e with does (out (shift c e) W.≟ c)
+        ... | true = cong mass (sym (cancel c e))
+        ... | false = refl
+
+  uniform-message-optimal : ∀ f → (∀ y → Kernel H (f y)) → Pairs.by-message f ≤ Pairs.by-message ML.D.decode
+  uniform-message-optimal f valid = Relation.Binary.PropositionalEquality.subst₂ _≤_
+    (sym (Pairs.reindex f)) (sym (Pairs.reindex ML.D.decode)) (average-optimal f valid)
+
 module CommonNoise (leader : Word m → Word n)
   (resp : ∀ {s t} → s ≐ t → leader s ≐ leader t) (mass : Bits n → ℕ) where
   open import Coding.SyndromeLeader using (module Decoder)
