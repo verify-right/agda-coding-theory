@@ -9,6 +9,8 @@ open import Data.Bool.Base using (Bool; false; true; _xor_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans; sym)
 open import Coding.Binary using (Word; Matrix; _≐_; _⊞_; apply; Kernel; syndrome-coset)
 
+import Data.Bool.Properties as B
+
 module Decoder {m n : ℕ} (H : Matrix m n) (leader : Word m → Word n)
   (leader-cong : ∀ {s t} → s ≐ t → leader s ≐ leader t) where
 
@@ -17,14 +19,8 @@ module Decoder {m n : ℕ} (H : Matrix m n) (leader : Word m → Word n)
 
   private
     swap : ∀ a b c → (a xor b) xor c ≡ (a xor c) xor b
-    swap false false false = refl
-    swap false false true = refl
-    swap false true false = refl
-    swap false true true = refl
-    swap true false false = refl
-    swap true false true = refl
-    swap true true false = refl
-    swap true true true = refl
+    swap a b c = trans (B.xor-assoc a b c)
+      (trans (cong (a xor_) (B.xor-comm b c)) (sym (B.xor-assoc a c b)))
 
     cancel : ∀ a b → (a xor b ≡ b) → a ≡ false
     cancel false false _ = refl
