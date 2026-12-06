@@ -22,10 +22,11 @@ and the incidence theorem in agda-probability. A family must be nonempty and
 indexed without repeating a candidate in a way that violates the supplied
 pairwise-agreement hypothesis.
 
-For evaluation codes, a separate root bound can establish `q`: two distinct
-degree-`< k` polynomials agree at at most `k − 1` distinct evaluation points.
-The generic theorem accepts that bound as a hypothesis; it does not yet prove
-the polynomial specialization or provide a list decoder. See Haböck,
+[PolynomialList.agda](../src/Coding/PolynomialList.agda) specializes the
+bound to degree-at-most-`d` polynomials: the root bound supplies `q = d`.
+It assumes distinct evaluation points, nonzero difference polynomials, a
+commutative ring without zero divisors, and decidable value equality. This
+is a list-size bound; it does not construct a list decoder. See Haböck,
 [*A summary on the FRI low degree test*, Appendix A](https://eprint.iacr.org/2022/1216).
 
 **Exercise.** Apply the bound with `n = 7`, `a = 3`, and `q = 1`. Why is the

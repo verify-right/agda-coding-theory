@@ -178,4 +178,5 @@ The bijection gives perfect privacy. [ShamirPrivacy.agda](src/Coding/ShamirPriva
 pairwise-agreement list bound over any alphabet with decidable equality, using
 constructive incidence selection and Cauchy–Schwarz. The
 [agreement tutorial](docs/agreement-list-bound.md) states the hypotheses and
-explains the remaining evaluation-code specialization.
+explains the [PolynomialList.agda](src/Coding/PolynomialList.agda)
+evaluation-code specialization and its assumptions.
