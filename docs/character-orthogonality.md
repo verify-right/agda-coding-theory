@@ -31,6 +31,21 @@ sums gives a sum over codewords of Krawtchouk coefficients. The theorem
 code. Combining it with orthogonality relates the weight distribution of a
 linear code to that of its dual.
 
+[Coding.MacWilliamsBinary](../src/Coding/MacWilliamsBinary.agda) makes that
+connection constructive. It decides whether a word belongs to the dual by
+searching for a codeword with odd pairing. For an XOR-closed predicate `C`
+that respects pointwise word equality, `Code.identity` proves
+
+$$|C|\,A_w(C^\perp)=\sum_{x\in C}K_w(\operatorname{wt}(x);n).$$
+
+Here `A_w` counts words of weight `w` and `K_w` is the integer Krawtchouk
+coefficient. The equation uses no division, so it also applies to the empty
+predicate, although a linear code conventionally contains zero. The
+[one-bit example](../src/Coding/Examples/MacWilliamsBinary.agda) checks
+dual membership and instantiates the identity. This is a constructive
+counterpart of the standard binary MacWilliams coefficient identity; it
+does not yet state the split weight-enumerator identity.
+
 For a related treatment of character orthogonality in coding theory, see
 Forney, [*Codes on Graphs: Normal Realizations*](https://arxiv.org/abs/0911.5508),
 §3. The proofs here are constructive counterparts of the standard argument.
