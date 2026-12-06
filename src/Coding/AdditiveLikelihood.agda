@@ -19,25 +19,36 @@ open import Probability.Finite using (total-mono)
 open import Data.Bool.Base using (false)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-module Channel (mass : Bits n → ℕ) where
-  module ML = Optimum (Flip.totalOrder N.≤-totalOrder) mass
+open import Relation.Binary.Bundles using (TotalOrder)
 
-  likelihood : Word n → Word n → ℕ
+-- Comparing masses chooses a maximum in each finite fibre. Monotonicity
+-- of the finite sum then suffices for optimal uniform-message success.
+module OrderedChannel {a b c} (O : TotalOrder a b c) (mass : Bits n → TotalOrder.Carrier O) where
+  open TotalOrder O using (Carrier) renaming (_≤_ to _≼_)
+  module ML = Optimum (Flip.totalOrder O) mass
+
+  likelihood : Word n → Word n → Carrier
   likelihood y c = mass (V.tabulate (y ⊞ c))
 
-  most-likely : ∀ y c → Kernel H c → likelihood y c ≤ likelihood y (ML.D.decode y)
-  most-likely y c hc = subst (likelihood y c ≤_) (sym cost)
+  most-likely : ∀ y c → Kernel H c → likelihood y c ≼ likelihood y (ML.D.decode y)
+  most-likely y c hc = subst (likelihood y c ≼_) (sym cost)
     (ML.optimal (V.tabulate (y ⊞ c)) (trans (ML.image (y ⊞ c)) (VP.tabulate-cong (syndrome-coset H y c hc))))
     where
     cost = cong mass (trans (VP.tabulate-cong (ML.residual y)) (VP.tabulate∘lookup _))
 
-  -- For a uniform transmitted codeword the common denominator is the
-  -- number of codewords times the total noise mass, assumed positive.
-  joint-success : (Word n → Word n) → ℕ
-  joint-success f = total (λ v → likelihood (V.lookup v) (f (V.lookup v))) (words n)
+  module Sum (sum : (Bits n → Carrier) → Carrier)
+             (mono : ∀ {f g} → (∀ v → f v ≼ g v) → sum f ≼ sum g) where
+    joint-success : (Word n → Word n) → Carrier
+    joint-success f = sum (λ v → likelihood (V.lookup v) (f (V.lookup v)))
 
-  average-optimal : ∀ f → (∀ y → Kernel H (f y)) → joint-success f ≤ joint-success ML.D.decode
-  average-optimal f valid = total-mono (λ v → most-likely (V.lookup v) _ (valid _)) (words n)
+    average-optimal : ∀ f → (∀ y → Kernel H (f y)) → joint-success f ≼ joint-success ML.D.decode
+    average-optimal f valid = mono (λ v → most-likely (V.lookup v) _ (valid _))
+
+-- A common denominator represents any finite rational noise law.
+-- Normalization divides both success counts by |ker H| times its mass.
+module Channel (mass : Bits n → ℕ) where
+  open OrderedChannel N.≤-totalOrder mass public
+  open Sum (λ f → total f (words n)) (λ p → total-mono p (words n)) public
 
 module CommonNoise (leader : Word m → Word n)
   (resp : ∀ {s t} → s ≐ t → leader s ≐ leader t) (mass : Bits n → ℕ) where
