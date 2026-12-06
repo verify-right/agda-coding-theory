@@ -33,6 +33,19 @@ words n = Finite.elements (vectors≡ bool n)
 listed : ∀ {n} (x : Bits n) → x ∈ words n
 listed {n} = Finite.listed (vectors≡ bool n)
 
+import Relation.Nullary.Decidable
+-- Construct a witness of a decidable predicate on finite binary words.
+-- Respect for pointwise equality permits normalization through tabulate.
+exists? : ∀ {n} (P : Word n → Set) →
+  (∀ {a b} → a ≐ b → P a → P b) → (∀ a → Relation.Nullary.Decidable.Dec (P a)) →
+  Relation.Nullary.Decidable.Dec (Data.Product.Base.Σ (Word n) P)
+exists? {n} P resp dec with Data.List.Relation.Unary.Any.any? (λ a → dec (V.lookup a)) (words n)
+... | Relation.Nullary.Decidable.yes hit with Data.List.Relation.Unary.Any.satisfied hit
+...   | a , pa = Relation.Nullary.Decidable.yes (V.lookup a , pa)
+exists? {n} P resp dec | Relation.Nullary.Decidable.no absent = Relation.Nullary.Decidable.no
+  (λ { (a , pa) → absent (Data.List.Membership.Propositional.lose (listed (V.tabulate a))
+    (resp (λ i → sym (VP.lookup∘tabulate a i)) pa)) })
+
 module Table {m n} (H : Matrix m n) where
   syndrome : Bits n → Bits m
   syndrome x = V.tabulate (apply H (V.lookup x))

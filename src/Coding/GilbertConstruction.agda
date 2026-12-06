@@ -10,7 +10,7 @@ module Coding.GilbertConstruction {n : ℕ} (D : Word n → Set)
   (D? : ∀ a → Relation.Nullary.Decidable.Dec (D a))
   (D-respects : ∀ {a b} → a ≐ b → D a → D b) (D-zero : D zero) where
 
-open import Relation.Nullary.Decidable using (Dec; yes; no)
+open import Relation.Nullary.Decidable using (Dec; yes; no; _×?_)
 open import Relation.Nullary.Negation using (¬_)
 open import Data.Empty using (⊥-elim)
 open import Data.Bool.Base using (false; _xor_)
@@ -18,13 +18,13 @@ import Data.Bool.Properties as B
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.List.Base using (List; []; _∷_)
-open import Data.List.Relation.Unary.Any using (Any; here; there; any?; satisfied)
-open import Data.List.Membership.Propositional using (_∈_; lose)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans; sym)
 import Data.Vec.Base as V
 import Data.Vec.Properties as VP
 import Data.Fin.Properties as F
-open import Coding.SyndromeSearch using (Bits; words; listed)
+open import Coding.SyndromeSearch using (Bits; words; listed; exists?)
 open import Coding.SubspaceExtension using (Subspace; module Extend)
 
 record Code : Set₁ where
@@ -38,23 +38,15 @@ Covered : Code → Word n → Set
 Covered s v = Σ (Word n) (λ c → Code.carrier s c × D (v ⊞ c))
 
 private
-  pair? : ∀ {A B : Set} → Dec A → Dec B → Dec (A × B)
-  pair? (yes a) (yes b) = yes (a , b)
-  pair? (no na) _ = no (λ p → na (proj₁ p))
-  pair? _ (no nb) = no (λ p → nb (proj₂ p))
-
   cancel : ∀ a b → (a xor b) xor b ≡ a
   cancel a b = trans (B.xor-assoc a b b)
     (trans (cong (a xor_) (B.xor-same b)) (B.xor-identityʳ a))
 
 covered? : ∀ s v → Dec (Covered s v)
-covered? s v with any? (λ c → pair? (Code.member? s (V.lookup c)) (D? (v ⊞ V.lookup c))) (words n)
-... | yes found with satisfied found
-...   | c , cc , dc = yes (V.lookup c , cc , dc)
-covered? s v | no absent = no (λ { (c , cc , dc) → absent
-  (lose (listed (V.tabulate c))
-    (Subspace.respects (Code.space s) (λ i → sym (VP.lookup∘tabulate c i)) cc ,
-     D-respects (λ i → cong (v i xor_) (sym (VP.lookup∘tabulate c i))) dc)) })
+covered? s v = exists? (λ c → Code.carrier s c × D (v ⊞ c))
+  (λ eq p → Subspace.respects (Code.space s) eq (proj₁ p) ,
+    D-respects (λ i → cong (v i xor_) (eq i)) (proj₂ p))
+  (λ c → (Code.member? s c) ×? (D? (v ⊞ c)))
 
 module Add (s : Code) (v : Word n) (outside : ¬ Covered s v) where
   module E = Extend (Code.carrier s) (Code.space s) v
