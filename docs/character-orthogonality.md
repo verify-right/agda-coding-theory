@@ -24,6 +24,13 @@ The result is an integer identity and uses no division or choice. It is a
 building block for weight-enumerator identities, not a proof of the full
 MacWilliams identity.
 
+[Coding.CharacterShell](../src/Coding/CharacterShell.agda) sums these
+characters over all words of a fixed weight. Interchanging the two finite
+sums gives a sum over codewords of Krawtchouk coefficients. The theorem
+`shell-transform` holds for any Boolean predicate, even one that is not a
+code. Combining it with orthogonality relates the weight distribution of a
+linear code to that of its dual.
+
 For a related treatment of character orthogonality in coding theory, see
 Forney, [*Codes on Graphs: Normal Realizations*](https://arxiv.org/abs/0911.5508),
 §3. The proofs here are constructive counterparts of the standard argument.
