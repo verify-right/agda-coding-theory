@@ -131,6 +131,11 @@ private
   if-∧ false q c = refl
   if-∧ true q c = refl
 
+-- An integer-valued indicator sum is the natural event count.
+indicator-total : ∀ {n} (p : Word n → Bool) →
+  total n (λ x → if p x then 1ℤ else 0ℤ) ≡ + count p (vectors n)
+indicator-total {n} p = trans (total-vectors n _) (trans (listSum-indicator p 1ℤ (vectors n)) (ZP.*-identityˡ _))
+
 -- 2ᵏ·N(A, y, w) = Σ_u (−1)^(u·y) K_w(|Aᵀu|; n).
 coset-krawtchouk : ∀ {k n} (A : Matrix k n) (y : Word k) w →
   + (2 ^ k) * + fibre A y w ≡ total k (λ u → ε (dot u y) * krawtchouk (weight (apply (tr A) u)) (zeros (apply (tr A) u)) w)

@@ -1,0 +1,33 @@
+# Character sums over binary codes
+
+For a binary word `a`, the parity character of `x` is `(-1)^(a·x)`,
+where the dot product is taken modulo two. What happens when we add this
+character over every word in a code?
+
+Take the one-bit code `{0, 1}`. For `a = 0`, both terms are `1`, so the
+sum is `2`. For `a = 1`, the terms are `1` and `-1`, so the sum is `0`.
+The checked [example](../src/Coding/Examples/SubspaceCharacters.agda)
+computes both cases.
+
+The same cancellation works for any finite binary code closed under XOR.
+Suppose a codeword `t` has `a·t = 1`. Translating every codeword `x` to
+`x ⊕ t` permutes the code and changes the sign of its character. Thus the
+sum equals its own negative, and is zero. If instead every codeword has
+`a·x = 0`, every term is `1`, so the sum is the number of codewords.
+
+[Coding.SubspaceCharacters](../src/Coding/SubspaceCharacters.agda) proves
+these statements as `nonorthogonal-code` and `orthogonal`. The code is a
+Boolean predicate on finite words; the first theorem assumes that the
+predicate respects pointwise equality and is closed under XOR. The more
+general `nonorthogonal` only requires invariance under translation by `t`.
+The result is an integer identity and uses no division or choice. It is a
+building block for weight-enumerator identities, not a proof of the full
+MacWilliams identity.
+
+For a related treatment of character orthogonality in coding theory, see
+Forney, [*Codes on Graphs: Normal Realizations*](https://arxiv.org/abs/0911.5508),
+§3. The proofs here are constructive counterparts of the standard argument.
+
+As an exercise, consider the two-bit repetition code `{00, 11}`. Predict
+the character sum for `a = 01` and `a = 11`, and identify a translating
+codeword in the first case.
