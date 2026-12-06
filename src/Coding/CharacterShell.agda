@@ -12,15 +12,15 @@ open import Coding.CosetEnumerator using (total-swap; total-if)
 open import Coding.SubspaceCharacters using (signed)
 open import Probability.FixedWeight using (weight; zeros)
 
--- Sum the code character over a shell, or sum shell characters over the code.
-shell-transform : ∀ {n} (C : Word n → Bool) (w : ℕ) →
-  total n (λ a → if weight a ≡ᵇ w then signed C a else 0ℤ) ≡
-  total n (λ x → if C x then krawtchouk (weight x) (zeros x) w else 0ℤ)
-shell-transform {n} C w =
-  trans (total-cong n (λ a → sym (total-if n (weight a ≡ᵇ w) _)))
+-- Interchange the sums for any event, including split weight shells.
+event-transform : ∀ {n} (C E : Word n → Bool) →
+  total n (λ a → if E a then signed C a else 0ℤ) ≡
+  total n (λ x → if C x then total n (λ a → if E a then ε (dot x a) else 0ℤ) else 0ℤ)
+event-transform {n} C E =
+  trans (total-cong n (λ a → sym (total-if n (E a) _)))
   (trans (total-swap n n _)
-  (total-cong n (λ x → trans (total-cong n (λ a → exchange (weight a ≡ᵇ w) (C x) (dot-comm a x)))
-    (trans (total-if n (C x) _) (cong (λ z → if C x then z else 0ℤ) (character-krawtchouk x w))))))
+  (total-cong n (λ x → trans (total-cong n (λ a → exchange (E a) (C x) (dot-comm a x)))
+    (total-if n (C x) _))))
   where
   exchange : ∀ {p q} (b c : Bool) → p ≡ q →
     (if b then (if c then ε p else 0ℤ) else 0ℤ) ≡
@@ -29,3 +29,10 @@ shell-transform {n} C w =
   exchange false true e = refl
   exchange true false e = refl
   exchange true true e = cong ε e
+
+-- Sum the code character over a shell, or sum shell characters over the code.
+shell-transform : ∀ {n} (C : Word n → Bool) (w : ℕ) →
+  total n (λ a → if weight a ≡ᵇ w then signed C a else 0ℤ) ≡
+  total n (λ x → if C x then krawtchouk (weight x) (zeros x) w else 0ℤ)
+shell-transform {n} C w = trans (event-transform C (λ a → weight a ≡ᵇ w))
+  (total-cong n (λ x → cong (λ z → if C x then z else 0ℤ) (character-krawtchouk x w)))

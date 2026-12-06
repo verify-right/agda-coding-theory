@@ -46,6 +46,11 @@ dual membership and instantiates the identity. This is a constructive
 counterpart of the standard binary MacWilliams coefficient identity; it
 does not yet state the split weight-enumerator identity.
 
+`Code.event-identity` replaces the weight shell by any Boolean event. It
+counts dual words satisfying the event and expresses the result using its
+character sums. The coefficient identity specializes this result to a
+weight shell; other events can describe several simultaneous constraints.
+
 For a related treatment of character orthogonality in coding theory, see
 Forney, [*Codes on Graphs: Normal Realizations*](https://arxiv.org/abs/0911.5508),
 §3. The proofs here are constructive counterparts of the standard argument.

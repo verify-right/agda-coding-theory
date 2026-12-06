@@ -12,10 +12,10 @@ open import Data.Empty using (⊥-elim)
 open import Relation.Nullary.Decidable using (Dec; yes; no; _×?_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Coding.Binary using (Word; dot; dot-cong; _⊞_)
-open import Coding.Krawtchouk using (total; total-cong; total-scale; scale-if; krawtchouk)
+open import Coding.Krawtchouk using (total; total-cong; total-scale; krawtchouk; ε)
 open import Coding.CosetEnumerator using (indicator-total)
 open import Coding.SubspaceCharacters using (signed; orthogonal; nonorthogonal-code)
-open import Coding.CharacterShell using (shell-transform)
+open import Coding.CharacterShell using (event-transform)
 open import Coding.SyndromeSearch using (exists?)
 open import Probability.FixedWeight using (weight; zeros; vectors; count)
 
@@ -42,17 +42,23 @@ module Code {n : ℕ} (C : Word n → Bool)
     even x cx false eq = eq
     even x cx true eq = ⊥-elim (absent (x , cx , eq))
 
-  identity : ∀ w →
-    + count C (vectors n) * + count (λ a → (weight a ≡ᵇ w) ∧ dual a) (vectors n) ≡
-    total n (λ x → if C x then krawtchouk (weight x) (zeros x) w else 0ℤ)
-  identity w = trans (sym left) (shell-transform C w)
+  event-identity : ∀ E →
+    + count C (vectors n) * + count (λ a → E a ∧ dual a) (vectors n) ≡
+    total n (λ x → if C x then total n (λ a → if E a then ε (dot x a) else 0ℤ) else 0ℤ)
+  event-identity E = trans (sym left) (event-transform C E)
     where
     c = + count C (vectors n)
     mask : ∀ (b d : Bool) → (if b then (if d then c else 0ℤ) else 0ℤ) ≡ c * (if b ∧ d then 1ℤ else 0ℤ)
     mask false d = sym (ZP.*-zeroʳ c)
     mask true false = sym (ZP.*-zeroʳ c)
     mask true true = sym (ZP.*-identityʳ c)
-    left : total n (λ a → if weight a ≡ᵇ w then signed C a else 0ℤ) ≡
-      c * + count (λ a → (weight a ≡ᵇ w) ∧ dual a) (vectors n)
-    left = trans (total-cong n (λ a → trans (cong (λ z → if weight a ≡ᵇ w then z else 0ℤ) (value a)) (mask (weight a ≡ᵇ w) (dual a))))
-      (trans (total-scale n c _) (cong (c *_) (indicator-total {n} (λ a → (weight a ≡ᵇ w) ∧ dual a))))
+    left : total n (λ a → if E a then signed C a else 0ℤ) ≡
+      c * + count (λ a → E a ∧ dual a) (vectors n)
+    left = trans (total-cong n (λ a → trans (cong (λ z → if E a then z else 0ℤ) (value a)) (mask (E a) (dual a))))
+      (trans (total-scale n c _) (cong (c *_) (indicator-total {n} (λ a → E a ∧ dual a))))
+
+  identity : ∀ w →
+    + count C (vectors n) * + count (λ a → (weight a ≡ᵇ w) ∧ dual a) (vectors n) ≡
+    total n (λ x → if C x then krawtchouk (weight x) (zeros x) w else 0ℤ)
+  identity w = trans (event-identity (λ a → weight a ≡ᵇ w))
+    (total-cong n (λ x → cong (λ z → if C x then z else 0ℤ) (Coding.Krawtchouk.character-krawtchouk x w)))
