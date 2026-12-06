@@ -24,8 +24,10 @@ pairwise-agreement hypothesis.
 
 [PolynomialList.agda](../src/Coding/PolynomialList.agda) specializes the
 bound to degree-at-most-`d` polynomials: the root bound supplies `q = d`.
-It assumes distinct evaluation points, nonzero difference polynomials, a
-commutative ring without zero divisors, and decidable value equality. This
+It assumes distinct evaluation points, coefficientwise distinct polynomials,
+a commutative ring without zero divisors, and decidable value equality.
+`DistinctCoefficients.bound` derives nonzero differences from coefficientwise
+distinctness using the ring equality. This
 is a list-size bound; it does not construct a list decoder. See Haböck,
 [*A summary on the FRI low degree test*, Appendix A](https://eprint.iacr.org/2022/1216).
 

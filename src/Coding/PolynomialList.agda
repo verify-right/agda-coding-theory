@@ -20,6 +20,8 @@ open import Probability.FixedWeight using (Vector; count; count-map)
 open import Probability.IncidenceSelection using (points; count-mono; at-least-list-size-bound)
 open import Polynomial.Dense R using (Poly; eval; addP; negP)
 open import Polynomial.Roots R using (Zero; Distinct)
+open import Polynomial.DenseLaws R using (toVec)
+open import Data.Vec.Relation.Binary.Pointwise.Inductive using (Pointwise)
 import Polynomial.Agreement R _≈?_ as P
 
 module _ {n L d} (nodes : Fin n → Carrier) (received : Fin n → Carrier)
@@ -67,3 +69,17 @@ module _ {n L d} (nodes : Fin n → Carrier) (received : Fin n → Carrier)
     (∀ i → a ≤ count (λ x → hits x i) (points n)) →
     suc L *ℕ ((a *ℕ a) ∸ (n *ℕ d)) ≤ n *ℕ (a ∸ d)
   list-bound a d≤a nd≤a² enough = at-least-list-size-bound hits a d d≤a nd≤a² enough pair-bound
+
+-- A coefficientwise distinct family satisfies the nonzero-difference
+-- hypothesis of the preceding theorem.
+module DistinctCoefficients {n L d} (nodes : Fin n → Carrier) (received : Fin n → Carrier)
+  (candidates : Fin (suc L) → Poly d)
+  (no-zero-divisors : ∀ a b → a * b ≈ 0# → a ≈ 0# ⊎ b ≈ 0#)
+  (distinct-nodes : Distinct (map nodes (points n)))
+  (apart : ∀ i j → i ≢ j → Pointwise _≈_ (toVec (candidates i)) (toVec (candidates j)) → ⊥) where
+
+  bound : ∀ a → d ≤ a → n *ℕ d ≤ a *ℕ a →
+    (∀ i → a ≤ count (λ x → does (eval (candidates i) (nodes x) ≈? received x)) (points n)) →
+    suc L *ℕ ((a *ℕ a) ∸ (n *ℕ d)) ≤ n *ℕ (a ∸ d)
+  bound a d≤a nd≤a² enough = list-bound nodes received candidates no-zero-divisors distinct-nodes
+    (λ i j ne → P.coefficient-apart-nonzero (candidates i) (candidates j) (apart i j ne)) a d≤a nd≤a² enough
