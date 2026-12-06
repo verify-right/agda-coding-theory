@@ -97,3 +97,11 @@ open import Data.Nat.DivMod using (_%_; _/_)
 bit : ℕ → ℕ → Bool
 bit mask N.zero = (mask % 2) N.≡ᵇ 1
 bit mask (N.suc j) = bit (mask / 2) j
+
+-- A two-point mask selects the XOR of two rows: (Aᵀ(δ_a ⊞ δ_b))_j = A_{a j} ⊕ A_{b j}.
+-- With A the multiplication-by-x matrix this is x(j + a) ⊕ x(j + b), the
+-- word whose weight `HQC.RunCount.xor-ends` counts.
+two-point : ∀ {m n} (A : Matrix m n) (a b : Fin m) (j : Fin n) →
+  dot (tr A j) (delta a ⊞ delta b) ≡ A a j xor A b j
+two-point A a b j = E.trans (dot-add (tr A j) (delta a) (delta b))
+  (E.cong₂ _xor_ (dot-unit (tr A j) a) (dot-unit (tr A j) b))
