@@ -120,3 +120,84 @@ constructed = Result.final (scan initial (words n))
 coverage : ∀ v → Covered constructed v
 coverage v with Result.covers (scan initial (words n)) (V.tabulate v) (listed (V.tabulate v))
 ... | c , cc , dc = c , cc , D-respects (λ i → cong (_xor c i) (VP.lookup∘tabulate v i)) dc
+
+-- A chosen covering pair injects the ambient space into C × D.
+open import Probability.Finite using (Finite; vectors≡; bool; module Map; product; sum-product)
+open import Data.Nat.Base using (_*_; _≤_; _^_)
+import Data.Nat.Properties as N
+import Data.Fin.Base as I
+open import Data.Bool.Base using (if_then_else_)
+open import Relation.Nullary.Decidable using (does)
+open import Relation.Binary.PropositionalEquality using (subst)
+
+private
+  W = vectors≡ bool n
+  P = vectors≡ W 2
+  module FW = Finite W
+  module FP = Finite P
+
+  code-bit : Bits n → ℕ
+  code-bit c = if does (Code.member? constructed (V.lookup c)) then 1 else 0
+
+  difference-bit : Bits n → ℕ
+  difference-bit d = if does (D? (V.lookup d)) then 1 else 0
+
+  factors : I.Fin 2 → Bits n → ℕ
+  factors I.zero = code-bit
+  factors (I.suc I.zero) = difference-bit
+
+  mass : V.Vec (Bits n) 2 → ℕ
+  mass p = product W (λ i → factors i (V.lookup p i))
+
+  choice : Bits n → V.Vec (Bits n) 2
+  choice v = V.tabulate c V.∷ V.tabulate (V.lookup v ⊞ c) V.∷ V.[]
+    where c = proj₁ (coverage (V.lookup v))
+
+  recover : ∀ v i → V.lookup (V.lookup (choice v) I.zero) i xor
+    V.lookup (V.lookup (choice v) (I.suc I.zero)) i ≡ V.lookup v i
+  recover v i = trans (Relation.Binary.PropositionalEquality.cong₂ _xor_
+      (VP.lookup∘tabulate c i) (VP.lookup∘tabulate (V.lookup v ⊞ c) i))
+    (trans (B.xor-comm (c i) (V.lookup v i xor c i)) (cancel (V.lookup v i) (c i)))
+    where c = proj₁ (coverage (V.lookup v))
+
+  injective : ∀ {a b} → choice a ≡ choice b → a ≡ b
+  injective {a} {b} eq = trans (sym (VP.tabulate∘lookup a))
+    (trans (VP.tabulate-cong point) (VP.tabulate∘lookup b))
+    where
+    point : ∀ i → V.lookup a i ≡ V.lookup b i
+    point i = trans (sym (recover a i))
+      (trans (cong (λ p → V.lookup (V.lookup p I.zero) i xor V.lookup (V.lookup p (I.suc I.zero)) i) eq) (recover b i))
+
+  module Embedding = Map.Injective W P choice (cong choice) injective
+
+  code-one : ∀ c → Code.carrier constructed c → code-bit (V.tabulate c) ≡ 1
+  code-one c cc with Code.member? constructed (V.lookup (V.tabulate c))
+  ... | yes _ = refl
+  ... | no nc = ⊥-elim (nc (Subspace.respects (Code.space constructed) (λ i → sym (VP.lookup∘tabulate c i)) cc))
+
+  difference-one : ∀ d → D d → difference-bit (V.tabulate d) ≡ 1
+  difference-one d dd with D? (V.lookup (V.tabulate d))
+  ... | yes _ = refl
+  ... | no nd = ⊥-elim (nd (D-respects (λ i → sym (VP.lookup∘tabulate d i)) dd))
+
+  mass-choice : ∀ v → mass (choice v) ≡ 1
+  mass-choice v = Relation.Binary.PropositionalEquality.cong₂ _*_ (code-one c cc)
+    (cong (_* 1) (difference-one (V.lookup v ⊞ c) dc))
+    where
+    hit = coverage (V.lookup v)
+    c = proj₁ hit
+    cc = proj₁ (proj₂ hit)
+    dc = proj₂ (proj₂ hit)
+
+code-size difference-size : ℕ
+code-size = FW.sum code-bit
+difference-size = FW.sum difference-bit
+
+size-bound : 2 ^ n ≤ code-size * difference-size
+size-bound = N.≤-trans (N.≤-reflexive (sym left))
+  (N.≤-trans (Embedding.weighted-bound mass (cong mass)) (N.≤-reflexive right))
+  where
+  left : FW.sum (λ v → mass (choice v)) ≡ 2 ^ n
+  left = trans (FW.sum-cong mass-choice) (trans FW.sum-one (Probability.Finite.vectors-size bool n))
+  right : FP.sum mass ≡ code-size * difference-size
+  right = trans (sum-product W 2 factors) (cong (code-size *_) (N.*-identityʳ difference-size))
