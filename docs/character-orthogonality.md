@@ -43,13 +43,22 @@ coefficient. The equation uses no division, so it also applies to the empty
 predicate, although a linear code conventionally contains zero. The
 [one-bit example](../src/Coding/Examples/MacWilliamsBinary.agda) checks
 dual membership and instantiates the identity. This is a constructive
-counterpart of the standard binary MacWilliams coefficient identity; it
-does not yet state the split weight-enumerator identity.
+counterpart of the standard binary MacWilliams coefficient identity.
 
 `Code.event-identity` replaces the weight shell by any Boolean event. It
 counts dual words satisfying the event and expresses the result using its
 character sums. The coefficient identity specializes this result to a
 weight shell; other events can describe several simultaneous constraints.
+
+For two blocks of lengths `m` and `k`, a split weight records the number of
+ones in each block. [Coding.SplitCharacters](../src/Coding/SplitCharacters.agda)
+proves that the character sum over a split shell factors into the two
+Krawtchouk coefficients. It uses `Coding.BlockSums.factor` to factor the sum
+over the two blocks. `SplitCode.identity` then applies the arbitrary-event
+identity to obtain the split MacWilliams coefficient identity. Its
+assumptions on the code are the same as for `Code.identity`; the
+[two-bit example](../src/Coding/Examples/SplitMacWilliams.agda) instantiates
+two split coefficients for the full code.
 
 For a related treatment of character orthogonality in coding theory, see
 Forney, [*Codes on Graphs: Normal Realizations*](https://arxiv.org/abs/0911.5508),
