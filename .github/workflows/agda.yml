@@ -35,7 +35,7 @@ jobs:
           echo "$GITHUB_WORKSPACE/_deps/agda-polynomial-algebra/agda-polynomial-algebra.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
           echo "$GITHUB_WORKSPACE/_deps/agda-finite-fourier/agda-finite-fourier.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ steps.agda.outputs.agda-dir }}/libraries.d/agda-stdlib-2.4.1/_build
           key: agda-2.9.0-stdlib-2.4.1
