@@ -19,6 +19,22 @@ jobs:
 
       - run: echo standard-library-2.4 > "$AGDA_DIR/defaults"
 
+      - uses: actions/checkout@v5
+        with:
+          repository: verify-right/agda-polynomial-algebra
+          ref: 51becae445d8b88d54000543aceff105b5469464
+          path: _deps/agda-polynomial-algebra
+
+      - uses: actions/checkout@v5
+        with:
+          repository: verify-right/agda-finite-fourier
+          ref: 933bd1bf68567ede4c26d3e34826a45f03e24b0c
+          path: _deps/agda-finite-fourier
+
+      - run: |
+          echo "$GITHUB_WORKSPACE/_deps/agda-polynomial-algebra/agda-polynomial-algebra.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
+          echo "$GITHUB_WORKSPACE/_deps/agda-finite-fourier/agda-finite-fourier.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
+
       - uses: actions/cache@v4
         with:
           path: ${{ steps.agda.outputs.agda-dir }}/libraries.d/agda-stdlib-2.4.1/_build
