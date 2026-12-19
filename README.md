@@ -2,7 +2,7 @@
 
 Constructive proofs about error-correcting codes: Hamming distance, minimum distance and unique decoding, and binary linear codes.
 
-Depends on the Agda standard library 2.4.1.
+Depends on the Agda standard library 2.4.1 and, for binary linear codes, [agda-finite-fourier](https://github.com/verify-right/agda-finite-fourier) (finite sums), which depends on [agda-polynomial-algebra](https://github.com/verify-right/agda-polynomial-algebra). The decoding-failure bounds also use agda-probability. Register all four in `~/.agda/libraries`. CI pins agda-finite-fourier at `933bd1b` and agda-polynomial-algebra at `51becae` in [agda.yml](.github/workflows/agda.yml).
 
 [Tutorials](TUTORIALS.md) · [Decisions](DECISIONS.md)
 
@@ -34,9 +34,79 @@ Together these make `distance` a metric with values in ℕ.
 
 See: MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 1, §3 (a code of minimum distance $d$ corrects $\lfloor (d-1)/2\rfloor$ errors). Mathlib states the triangle inequality as `hammingDist_triangle` in [Mathlib.InformationTheory.Hamming](https://leanprover-community.github.io/mathlib4_docs/Mathlib/InformationTheory/Hamming.html). Rocq: [infotheo](https://github.com/affeldt-aist/infotheo) `ecc_classic`, Affeldt, Garrigue and Saikawa, [A Library for Formalization of Linear Error-Correcting Codes](https://doi.org/10.1007/s10817-019-09538-8), J. Automated Reasoning 64, 2020.
 
+## Binary linear codes
+
+[Binary.agda](src/Coding/Binary.agda): words `Word n = Fin n → Bool`, matrices `Matrix m n = Fin m → Word n`, arithmetic in the Boolean ring `xor-∧-commutativeRing` of the standard library, and sums from agda-finite-fourier's `Algebra.FiniteSums`. A linear code is the kernel of a parity-check matrix `H`; `apply H e` is the syndrome of `e`.
+
+| Agda | Mathematical content |
+|---|---|
+| `syndrome-add : ∀ {m n} (H : Matrix m n) e f → apply H (e ⊞ f) ≐ (apply H e ⊞ apply H f)` | $H(e+f)=He+Hf$. |
+| `syndrome-coset : ∀ {m n} (H : Matrix m n) e c → Kernel H c → apply H (e ⊞ c) ≐ apply H e` | Adding a codeword does not change the syndrome. |
+| `adjoint : ∀ {m n} (H : Matrix m n) (a : Word m) (b : Word n) → dot a (apply H b) ≡ dot (apply (tr H) a) b` | $\langle a,Hb\rangle=\langle H^{T}a,b\rangle$. |
+| `boundary-cycle : ∀ {m k n} (X : Matrix m n) (Z : Matrix k n) → Orthogonal X Z → ∀ s → Kernel X (apply (tr Z) s)` | If the rows of $Z$ are orthogonal to the rows of $X$, the row space of $Z$ lies in $\ker X$, i.e. in the dual of the row space of $X$. |
+| `cycle-rows` | The converse of `boundary-cycle`. |
+| `dot-comm`, `dot-add`, `dot-unit`, `dot-cat` | Symmetry, linearity and coordinate selection of the dot product, and its value on concatenations. |
+
+[BinaryDistance.agda](src/Coding/BinaryDistance.agda) relates the two representations:
+
+| Agda | Mathematical content |
+|---|---|
+| `xor-weight : ∀ {n} (u v : Vec Bool n) → weight false (zipWith _xor_ u v) ≡ distance u v` | Over GF(2), $d(u,v)=\mathrm{wt}(u+v)$. |
+| `word-weight : ∀ {n} (a b : Word n) → weight false (tabulate (a ⊞ b)) ≡ distance (tabulate a) (tabulate b)` | The same for functional words. |
+
+[CommutingShifts.agda](src/Coding/CommutingShifts.agda), over any commutative ring at level zero: actions $f\mapsto\sum_t a_t\, f\circ s_t$ of families of index maps.
+
+| Agda | Mathematical content |
+|---|---|
+| `Family.commute : (∀ t u i → s u (s t i) ≡ s t (s u i)) → ∀ a b f i → act a (act b f) i ≈ act b (act a f) i` | Commuting index maps give commuting actions. |
+| `GroupAction.commute` | Translations in a finite abelian group commute; so do quasi-cyclic (circulant) products. |
+| `GroupAction.convolution-action : ∀ a f i → Push.convolution _∙_ a f i ≈ F.act a f i` | The action is group convolution. |
+
+## Zero-syndrome filter
+
+[ParityFilter.agda](src/Coding/ParityFilter.agda). `filter H x` is the standard library's decision of `Kernel H x` (`Data.Fin.Properties.all?`), read as a Boolean.
+
+| Agda | Mathematical content |
+|---|---|
+| `filter-complete`, `filter-sound` | `filter H x ≡ true` exactly when $Hx = 0$. |
+| `filter-coset : Kernel H c → filter H (x ⊞ c) ≡ filter H x` | Adding a codeword does not change the verdict. |
+| `separated-filter` | If a coarse test accepts no nonzero codeword, the coarse test and the filter together accept only $0$. |
+| `single-error-detected` | The [7,4] Hamming check matrix rejects every single-bit error. |
+| `no-checks-pass`, `nonzero-witness` | With no checks a nonzero word passes. |
+
+## Nearest-neighbour decoding failure
+
+Let $c_0$ be sent, $e$ the error, $y=c_0\oplus e$ the received word, $c_1$ another codeword and $c=c_0\oplus c_1$. Counting coordinates gives `competitor-distance`:
+$$d(y,c_1)+2\lvert e\wedge c\rvert=d(y,c_0)+\lvert c\rvert.$$
+In [NearestNeighbour.agda](src/Coding/NearestNeighbour.agda), `at-least-as-close` and `as-close-if` show that $c_1$ is at least as close as $c_0$ exactly when $2\lvert e\wedge c\rvert\ge\lvert c\rvert$; `strictly-closer` and `strictly-closer-only-if` show that $c_0$ is strictly closer exactly when $2\lvert e\wedge c\rvert<\lvert c\rvert$. Equality is the tie case.
+
+[NearestNeighbourFailure.agda](src/Coding/NearestNeighbourFailure.agda) takes any finite family `code : Fin K → Vec Bool n` and a decoder with a proof `nearest` that it returns a closest codeword. A minimum-distance decoder is a hypothesis here, not an assumption about the algorithm: the theorem applies to a concrete decoder only through such a proof. For arbitrary weights on outcomes $\omega$, each with a sent index and an error, `failure-bound` proves
+$$\Pr[\text{decode}\ne\text{sent}]\le\sum_k\Pr\big[k\ne\text{sent}\wedge 2\lvert e\wedge(c_{\text{sent}}\oplus c_k)\rvert\ge\lvert c_{\text{sent}}\oplus c_k\rvert\big].$$
+`Symbols.failure-bound` is the same bound for symbols of any type with decidable equality and a complete enumeration `Fin K → S`, and for received words of any type read as bit vectors; the `Fin K` version is its instance. Ties count as failures. The error distribution is arbitrary: coordinates may be dependent and need not follow a binary symmetric channel. For a linear code and a fixed sent word, the differences $c_{\text{sent}}\oplus c_k$ run over the nonzero codewords. Proposition 6.1.3 of the [HQC specification v5.1](https://pqc-hqc.org/doc/hqc_specifications_v5.1.pdf) is this union bound evaluated under a binary symmetric channel. [Examples/NearestNeighbour.agda](src/Coding/Examples/NearestNeighbour.agda) checks it on the repetition code of length 3, where it is tight (4 failures out of 8 patterns).
+
+The probability statements come from [agda-probability](../agda-probability) and hold for weights in any ordered semiring.
+
+## Block failures under a weight-shell error
+
+[BlockFailure.agda](src/Coding/BlockFailure.agda) handles a received word made of blocks. A block is any finite set of points with a size (`Block`); `bits m` is the set of binary words of length $m$ sized by Hamming weight, and block lengths may differ. Block $i$, received as $a$, is decoded correctly with weight $s_i(a)$ and wrongly with weight $f_i(a)$. Failures are independent across blocks given the whole tuple of blocks; a deterministic decoder has $s_i,f_i\in\{0,1\}$. Write $G_i(w)=\sum_{|a|=w}s_i(a)$ and $B_i(w)=\sum_{|a|=w}f_i(a)$. `block-shells` proves
+
+$$\sum_{|v|=W}\Pr[\text{exactly } j \text{ blocks fail}\mid v]=[z^Wu^j]\prod_i\sum_w\bigl(G_i(w)+uB_i(w)\bigr)z^w,$$
+
+with the coefficient computed one factor at a time (`shellLaw`, applied to the pairs $(G_i,B_i)$ by `shells`); `block-at-most` sums over $j\le t$. Dividing by $\binom{\sum m_i}{W}$ gives the law of the number of failing blocks for a uniform received word of weight $W$. Block failures are independent given the blocks, not given only the total weight. `shellLaw-compose` writes the coefficient as a sum, over size compositions $w_1+\dots+w_k=W$, of the probability of exactly $j$ failures for independent blocks with weights $(G_i(w_i),B_i(w_i))$. Hence `Bounds.shell-improve` follows from `Probability.FailureCount.Bounds.atMost-improve`: replacing $(G_i,B_i)$ by $(G_i-d,B_i+d)$ with $d\ge0$ never increases the at-most-$t$ coefficient. So upper bounds $A_i(w)\ge B_i(w)$ on the failing counts of each shell, paired with their complements $(\binom{m_i}{w}-A_i(w),A_i(w))$, give a lower bound on $\Pr[\text{at most } t \text{ failures}]$, provided $A_i(w)\le\binom{m_i}{w}$. This is the corrected form of Proposition 2 and Theorem 1 of Bitzer et al., [ePrint 2025/2259](https://eprint.iacr.org/2025/2259). [Examples/BlockFailure.agda](src/Coding/Examples/BlockFailure.agda) compares the formula with a direct count on three blocks of $\{00,11\}$ and one trivial block.
+
+## Krawtchouk polynomials
+
+[Krawtchouk.agda](src/Coding/Krawtchouk.agda) computes the Fourier transform of the set of weight-$k$ words in $\mathbb F_2^n$. For $y$ with $a$ ones and $b$ zeros, `character-krawtchouk` proves
+$$\sum_{|z|=k}(-1)^{y\cdot z}=K_k(a;n),$$
+the coefficient of $t^k$ in $(1-t)^a(1+t)^b$ (MacWilliams and Sloane, *The Theory of Error-Correcting Codes*, ch. 5, §7). The generating function $\sum_z(-1)^{y\cdot z}t^{|z|}$ gains a factor $1+(-1)^{y_i}t$ per coordinate (`character-cons`), and these factors commute (`times-comm`). `krawtchouk-binomial` gives $K_k(0;n)=\binom nk$. So the uniform distribution on weight-$k$ words has transform $K_k(|y|;n)/\binom nk$, which depends on $y$ only through $|y|$. `character-count` restates the sum over agda-probability's enumeration `vectors`: $K_k(|y|;n)$ is the number of weight-$k$ words $z$ with $|y\wedge z|$ even minus the number with $|y\wedge z|$ odd (`dot-odd`: $y\cdot z$ is the parity of $|y\wedge z|$). Since the two counts add up to $\binom nk$ (agda-probability's `fixed-weight-count`), the odd count is $(\binom nk-K_k(|y|;n))/2$; this last step is not stated in Agda. The examples check $K_2(\cdot\,;4)=(6,0,-2,0,6)$, and compare one value with the defining sum over all 16 words.
+
 ## Provenance
 
 | Module | Source | Change |
 |---|---|---|
 | `Coding.HammingDistance` | Quest 28 `HQC/SymbolDistance.agda` (`miss`, `distance`, `triangle`) and `HQC/Moments.agda` (`weight`) | Byte alphabet replaced by any alphabet with decidable equality; symmetry, `distance-zero` and `weight-distance` added. |
 | `Coding.UniqueDecoding` | Quest 28 `HQC/SymbolDistance.agda` (`unique`, `certified`) | Separated from the Reed–Solomon code: the minimum-distance bound is a hypothesis. |
+| `Coding.Binary` | agda-qec `main` (`fedf629`) `src/Coding/Binary.agda`, from Quest 26 | Unchanged. |
+| `Coding.CommutingShifts` | agda-qec `vector-decoders` (`a2bce13`) `src/Coding/CommutingShifts.agda`, from Quest 26 | Unchanged. |
+| `Coding.BinaryDistance` | New | Relates `Coding.Binary` words to `Coding.HammingDistance`. |
+| `Coding.ParityFilter` | Quest 22 `Bridges/ParityFilter.agda` | `allZero` and its two lemmas replaced by the standard library's decision procedure; the Hamming matrix is defined here (it equals agda-qec's `Coding.Hamming.H`). |
