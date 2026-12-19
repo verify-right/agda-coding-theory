@@ -31,6 +31,11 @@ jobs:
           ref: 933bd1bf68567ede4c26d3e34826a45f03e24b0c
           path: _deps/agda-finite-fourier
 
+      - uses: actions/checkout@v5
+        with:
+          repository: verify-right/agda-probability
+          path: _deps/agda-finite-fourier
+
       - run: |
           echo "$GITHUB_WORKSPACE/_deps/agda-polynomial-algebra/agda-polynomial-algebra.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
           echo "$GITHUB_WORKSPACE/_deps/agda-finite-fourier/agda-finite-fourier.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
