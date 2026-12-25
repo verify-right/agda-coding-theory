@@ -7,10 +7,9 @@
 -- 972 of weight 2 (computed when generating `table`).
 module Coding.KaikkonenRosendahl where
 
-open import Data.Bool.Base using (Bool; true; false; _∨_)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Fin.Base using (Fin; raise)
 open import Data.Fin using (#_)
-open import Data.Fin.Properties using (_≟_)
 open import Data.Nat.Base using (ℕ)
 open import Data.Vec.Base using (Vec; []; _∷_; lookup)
 open import Relation.Nullary.Decidable using (does)
@@ -19,7 +18,9 @@ import Data.Fin.Base as Fin
 import Data.Nat.Base as ℕ
 import Data.Bool.Properties as B
 open import Data.Bool.Base using (_∧_)
-open import Coding.Covering using (Covering; check; certified)
+open import Coding.PairLeaders public using (Leader; none; one; two; word)
+open import Coding.PairLeaders using (size; matrix; certificate; module Certified)
+open import Coding.Covering using (Covering; check)
 open import Coding.Systematic using (systematic; pushforward)
 open import Coding.Krawtchouk using (total; total-cong)
 open import Probability.FixedWeight using (weight)
@@ -91,7 +92,7 @@ M : Matrix 10 41
 M r c = lookup (lookup columns (raise 10 c)) r
 
 H : Matrix 10 51
-H r c = lookup (lookup columns c) r
+H = matrix columns
 
 -- H = [I₁₀ | M] entrywise, checked on all 510 entries.
 private
@@ -118,18 +119,8 @@ systematic-H r c = eqᵇ-sound (H r c) (systematic M r c)
   (allFin-sound 51 (λ c → eqᵇ (H r c) (systematic M r c))
     (allFin-sound 10 (λ r → allFin 51 (λ c → eqᵇ (H r c) (systematic M r c))) (subst T (sym entries-ok) _) r) c)
 
--- Leaders as sets of at most two positions.
-data Leader : Set where
-  none : Leader
-  one : Fin 51 → Leader
-  two : Fin 51 → Fin 51 → Leader
-
-word : Leader → Word 51
-word none j = false
-word (one a) j = does (j ≟ a)
-word (two a b) j = does (j ≟ a) ∨ does (j ≟ b)
-
-table : Vec Bool 10 → Leader
+-- A leader of minimum weight for each syndrome.
+table : Vec Bool 10 → Leader 51
 table (false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []) = none
 table (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []) = one (# 0)
 table (false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []) = one (# 1)
@@ -1155,11 +1146,17 @@ table (true ∷ false ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ 
 table (false ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ []) = two (# 14) (# 33)
 table (true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ true ∷ []) = two (# 24) (# 43)
 
+-- Each syndrome is the sum of the columns at its leader's positions.
+private
+  table-ok : certificate columns table ≡ true
+  table-ok = refl
+  module Table = Certified columns table (subst T (sym table-ok) _)
+
 valid : check H 2 (λ s → word (table s)) ≡ true
-valid = refl
+valid = Table.valid {H} refl
 
 covering : Covering H 2
-covering = certified H 2 (λ s → word (table s)) (subst T (sym valid) _)
+covering = Table.covering {H} refl
 
 ------------------------------------------------------------------------
 -- Residual law. For uniform v ∈ 𝔽₂⁵¹ the syndrome is uniform
@@ -1175,12 +1172,21 @@ residual-weight j s = if weight (word (table (tabulate s))) ≡ᵇ j then + 1 el
 leaders : ∀ j → ℤ
 leaders j = total 10 (residual-weight j)
 
+-- Count by the number of positions instead of evaluating the words.
+private
+  sizes : ℕ → ℤ
+  sizes j = total 10 (λ s → if size (table (tabulate s)) ≡ᵇ j then + 1 else + 0)
+  leaders-sizes : ∀ j → leaders j ≡ sizes j
+  leaders-sizes j = total-cong 10 {f = residual-weight j}
+    {g = λ s → if size (table (tabulate s)) ≡ᵇ j then + 1 else + 0}
+    (λ s → cong (λ w → if w ≡ᵇ j then + 1 else + 0) (Table.weight-table (tabulate s)))
+
 leaders-0 : leaders 0 ≡ + 1
-leaders-0 = refl
+leaders-0 = leaders-sizes 0
 leaders-1 : leaders 1 ≡ + 51
-leaders-1 = refl
+leaders-1 = leaders-sizes 1
 leaders-2 : leaders 2 ≡ + 972
-leaders-2 = refl
+leaders-2 = leaders-sizes 2
 
 residual-law : ∀ j → total 51 (λ v → residual-weight j (apply H v)) ≡ + (2 ^ 41) * leaders j
 residual-law j =

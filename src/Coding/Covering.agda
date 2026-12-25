@@ -17,12 +17,13 @@ open import Data.Bool.Properties using (xor-same)
 import Data.Bool.Properties as B
 open import Relation.Nullary.Decidable using (does; yes; no)
 open import Data.Nat.Base using (ℕ; zero; suc; _≤_; _≤ᵇ_)
-open import Data.Nat.Properties using (≤ᵇ⇒≤)
+open import Data.Nat.Properties using (≤ᵇ⇒≤; ≤⇒≤ᵇ)
 open import Data.Fin.Base as F using (Fin)
 open import Data.Vec.Base as V using (Vec; []; _∷_; lookup; tabulate)
 open import Data.Vec.Properties using (lookup∘tabulate)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
+open import Function.Bundles using (Equivalence)
 open import Coding.Binary using (Word; Matrix; apply; _⊞_; _≐_; Kernel; dot-add; _xor_)
 open import Probability.FixedWeight using (weight; weight-cong)
 
@@ -83,6 +84,26 @@ valid H R leader s = same (apply H (leader s)) (lookup s) ∧ (weight (leader s)
 
 check : ∀ {m n} (H : Matrix m n) (R : ℕ) → (Vec Bool m → Word n) → Bool
 check {m} H R leader = everywhere m (valid H R leader)
+
+-- The check accepts every valid certificate, so `check ≡ true` can also be
+-- proved without evaluating it.
+private
+  everywhere-complete : ∀ m f → (∀ v → f v ≡ true) → everywhere m f ≡ true
+  everywhere-complete zero f h = h []
+  everywhere-complete (suc m) f h
+    rewrite everywhere-complete m (λ v → f (false ∷ v)) (λ v → h (false ∷ v)) =
+    everywhere-complete m (λ v → f (true ∷ v)) (λ v → h (true ∷ v))
+
+  same-complete : ∀ {m} (a b : Word m) → a ≐ b → same a b ≡ true
+  same-complete {zero} a b e = refl
+  same-complete {suc m} a b e with a F.zero B.≟ b F.zero
+  ... | yes _ = same-complete (λ i → a (F.suc i)) (λ i → b (F.suc i)) (λ i → e (F.suc i))
+  ... | no ne with () ← ne (e F.zero)
+
+complete : ∀ {m n} (H : Matrix m n) R (leader : Vec Bool m → Word n) →
+  (∀ s → apply H (leader s) ≐ lookup s) → (∀ s → weight (leader s) ≤ R) → check H R leader ≡ true
+complete {m} H R leader syn wt = everywhere-complete m (valid H R leader) λ s →
+  cong₂ _∧_ (same-complete _ _ (syn s)) (Equivalence.to B.T-≡ (≤⇒≤ᵇ (wt s)))
 
 certified : ∀ {m n} (H : Matrix m n) R (leader : Vec Bool m → Word n) → T (check H R leader) → Covering H R
 certified {m} H R leader t = record
