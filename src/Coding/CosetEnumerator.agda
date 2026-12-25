@@ -33,6 +33,7 @@ open import Data.Fin.Base as F using (Fin)
 open import Data.List.Base as List using (List)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Coding.Binary using (Word; Matrix; dot; apply; tr; _⊞_; adjoint; dot-add; dot-comm; dot-cong; _xor_)
+open import Probability.BinarySums ZP.+-*-commutativeSemiring using (masks-+)
 open import Coding.Krawtchouk
   using (total; ε; character; krawtchouk; character-krawtchouk; krawtchouk-binomial; total-cong; total-scale; total-zero; ε-xor; scale-if; total-vectors; listSum)
 open import Probability.FixedWeight using (weight; zeros; cons; tail; vectors; count; weight-cong)
@@ -73,12 +74,7 @@ xor-null true true e = refl
 -- Sums over 𝔽₂ᵏ.
 
 total-add : ∀ n (f g : Word n → ℤ) → total n (λ x → f x + g x) ≡ total n f + total n g
-total-add zero f g = refl
-total-add (suc n) f g = trans (cong₂ _+_ (total-add n (λ z → f (cons false z)) (λ z → g (cons false z))) (total-add n (λ z → f (cons true z)) (λ z → g (cons true z))))
-  (swap4 (total n (λ z → f (cons false z))) (total n (λ z → g (cons false z))) (total n (λ z → f (cons true z))) (total n (λ z → g (cons true z))))
-  where
-  swap4 : ∀ a b c d → (a + b) + (c + d) ≡ (a + c) + (b + d)
-  swap4 = solve-∀
+total-add _ = masks-+
 
 total-swap : ∀ k n (f : Word k → Word n → ℤ) → total k (λ u → total n (f u)) ≡ total n (λ x → total k (λ u → f u x))
 total-swap zero n f = refl

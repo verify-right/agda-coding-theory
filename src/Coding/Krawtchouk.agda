@@ -21,6 +21,7 @@ import Data.Integer.Properties as ZP
 open import Data.Integer.Solver using (module +-*-Solver)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂)
 open import Coding.Binary using (Word; dot)
+open import Probability.BinarySums ZP.+-*-commutativeSemiring using (masks; masks-cong; masks-scale; masks-zero)
 open import Probability.FixedWeight using (weight; zeros; cons; vectors; count; common; odd)
 _∷_ : ∀ {n} → Bool → Word n → Word (suc n)
 _∷_ = cons
@@ -29,8 +30,7 @@ import Data.Fin.Base as Fin
 
 -- Sum over all words, splitting on the first coordinate.
 total : ∀ n → (Word n → ℤ) → ℤ
-total zero f = f (λ ())
-total (suc n) f = total n (λ z → f (false ∷ z)) ℤ.+ total n (λ z → f (true ∷ z))
+total _ = masks
 
 -- `weight` and `zeros` (agda-probability) count ones and zeros.
 
@@ -63,17 +63,13 @@ krawtchouk (suc a) b = times true (krawtchouk a b)
 
 -- Linearity of `total` and the sign of a sum.
 total-cong : ∀ n {f g} → (∀ z → f z ≡ g z) → total n f ≡ total n g
-total-cong zero f≡g = f≡g _
-total-cong (suc n) f≡g = cong₂ ℤ._+_ (total-cong n (λ z → f≡g _)) (total-cong n (λ z → f≡g _))
+total-cong _ = masks-cong
 
 total-scale : ∀ n c f → total n (λ z → c ℤ.* f z) ≡ c ℤ.* total n f
-total-scale zero c f = refl
-total-scale (suc n) c f = trans (cong₂ ℤ._+_ (total-scale n c _) (total-scale n c _))
-  (sym (ZP.*-distribˡ-+ c (total n (λ z → f (false ∷ z))) (total n (λ z → f (true ∷ z)))))
+total-scale _ = masks-scale
 
 total-zero : ∀ n → total n (λ _ → 0ℤ) ≡ 0ℤ
-total-zero zero = refl
-total-zero (suc n) = cong₂ ℤ._+_ (total-zero n) (total-zero n)
+total-zero n = masks-zero {n}
 
 ε-xor : ∀ b d → ε (b Coding.Binary.xor d) ≡ ε b ℤ.* ε d
 ε-xor false false = refl
