@@ -39,8 +39,9 @@ open import Data.List.Base using (List; []; _∷_)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Coding.TieBound using (Outcome; lost; tied)
+open import Probability.Finite using (total-mono)
 open import Coding.TieOutcomes using (Comparison; closer; equal; farther; outcome; lostℕ; sumFin; is-closer;
-  closer-pairs; total; total-mono; exchange; F; closers; pairs)
+  closer-pairs; total; exchange; F; closers; pairs)
 
 -- Number of strictly closer competitors of one pattern.
 k : ∀ {m} → (Fin m → Comparison) → ℕ

@@ -112,24 +112,14 @@ bonferroni {suc k} c with c zero
 
 -- Σ_{x ∈ xs} g(x).
 open import Probability.FixedWeight public using (total)
-
-total-mono : ∀ {A : Set} {g h : A → ℕ} → (∀ x → g x ≤ h x) → ∀ xs → total g xs ≤ total h xs
-total-mono le [] = z≤n
-total-mono le (x ∷ xs) = NP.+-mono-≤ (le x) (total-mono le xs)
+open import Probability.FixedWeight using (total-+)
+open import Probability.Finite using (total-mono; total-zero)
 
 -- Σ_x Σ_i f(x, i) = Σ_i Σ_x f(x, i).
 exchange : ∀ {k} {A : Set} (f : A → Fin k → ℕ) xs → total (λ x → sumFin (f x)) xs ≡ sumFin (λ i → total (λ x → f x i) xs)
-exchange {zero} f [] = refl
-exchange {zero} f (x ∷ xs) = exchange {zero} f xs
-exchange {suc k} f xs = trans (split xs) (cong (total (λ x → f x zero) xs +_) (exchange (λ x i → f x (suc i)) xs))
-  where
-  split : ∀ xs → total (λ x → sumFin (f x)) xs ≡ total (λ x → f x zero) xs + total (λ x → sumFin (λ i → f x (suc i))) xs
-  split [] = refl
-  split (x ∷ xs) = trans (cong (f x zero + sumFin (λ i → f x (suc i)) +_) (split xs)) (swap (f x zero) _ _ _)
-    where
-    swap : ∀ a b c d → (a + b) + (c + d) ≡ (a + c) + (b + d)
-    swap a b c d = trans (NP.+-assoc a b (c + d)) (trans (cong (a +_) (trans (sym (NP.+-assoc b c d))
-                   (trans (cong (_+ d) (NP.+-comm b c)) (NP.+-assoc c b d)))) (sym (NP.+-assoc a c (b + d))))
+exchange {zero} f xs = total-zero xs
+exchange {suc k} f xs = trans (total-+ (λ x → f x zero) (λ x → sumFin (λ i → f x (suc i))) xs)
+  (cong (total (λ x → f x zero) xs +_) (exchange (λ x i → f x (suc i)) xs))
 
 module _ {A : Set} {k : ℕ} (compare : A → Fin k → Comparison) (xs : List A) where
 
@@ -156,17 +146,7 @@ module _ {A : Set} {k : ℕ} (compare : A → Fin k → Comparison) (xs : List A
   -- Σ_c #{e : c closer} ≤ F + Σ_{c<c′} #{e : c, c′ closer}.
   losses-lower : sumFin closers ≤ F + pairs
   losses-lower = NP.≤-trans (NP.≤-reflexive (sym (exchange (λ x i → is-closer (compare x i)) xs)))
-    (NP.≤-trans (total-mono (λ x → bonferroni (compare x)) xs) (NP.≤-reflexive (total-+ xs)))
-    where
-    total-+ : ∀ xs → total (λ x → lostℕ (outcome (compare x)) + closer-pairs (compare x)) xs
-                   ≡ total (λ x → lostℕ (outcome (compare x))) xs + total (λ x → closer-pairs (compare x)) xs
-    total-+ [] = refl
-    total-+ (x ∷ xs) = trans (cong (lostℕ (outcome (compare x)) + closer-pairs (compare x) +_) (total-+ xs))
-      (solve (lostℕ (outcome (compare x))) (closer-pairs (compare x)) _ _)
-      where
-      solve : ∀ a b c d → (a + b) + (c + d) ≡ (a + c) + (b + d)
-      solve a b c d = trans (NP.+-assoc a b (c + d)) (trans (cong (a +_) (trans (sym (NP.+-assoc b c d))
-                   (trans (cong (_+ d) (NP.+-comm b c)) (NP.+-assoc c b d)))) (sym (NP.+-assoc a c (b + d))))
+    (NP.≤-trans (total-mono (λ x → bonferroni (compare x)) xs) (NP.≤-reflexive (total-+ (λ x → lostℕ (outcome (compare x))) (λ x → closer-pairs (compare x)) xs)))
 
 ------------------------------------------------------------------------
 -- The hypotheses of TieBound, from the competitor counts.
