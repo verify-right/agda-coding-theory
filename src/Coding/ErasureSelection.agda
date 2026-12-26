@@ -36,7 +36,7 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Nullary.Decidable using (Dec; yes; no; does)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
-open import Probability.FixedWeight using (count; count-cong; count-map; count-total)
+open import Probability.FixedWeight using (count; count-cong; count-map; count-split; count-total)
 open import Probability.Finite using (Finite; fin; elements; module Map; sum; does-true)
 
 ------------------------------------------------------------------------
@@ -98,15 +98,6 @@ count-strict {p = p} {q} (x ∷ xs) (h ∷ hs) (there w) with p x in e | q x in 
 ... | false | true = NP.m≤n⇒m≤1+n (count-strict xs hs w)
 ... | true | true = s≤s (count-strict xs hs w)
 ... | true | false with () ← h refl
-
--- count p = count (q ∧ p) + count (¬q ∧ p).
-count-split : ∀ {A : Set} (q p : A → Bool) xs → count p xs ≡ count (λ x → q x ∧ p x) xs + count (λ x → not (q x) ∧ p x) xs
-count-split q p [] = refl
-count-split q p (x ∷ xs) with q x | p x
-... | true | true = cong suc (count-split q p xs)
-... | true | false = count-split q p xs
-... | false | true = trans (cong suc (count-split q p xs)) (sym (NP.+-suc _ _))
-... | false | false = count-split q p xs
 
 -- A positive count has a witness.
 present : ∀ {A : Set} (p : A → Bool) xs {m} → count p xs ≡ suc m → Any (λ x → p x ≡ true) xs
