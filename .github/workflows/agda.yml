@@ -19,21 +19,18 @@ jobs:
 
       - run: echo standard-library-2.4 > "$AGDA_DIR/defaults"
 
-      - uses: actions/checkout@v5
-        with:
-          repository: verify-right/agda-polynomial-algebra
-          ref: 51becae445d8b88d54000543aceff105b5469464
-          path: _deps/agda-polynomial-algebra
-
-      - uses: actions/checkout@v5
-        with:
-          repository: verify-right/agda-finite-fourier
-          ref: 933bd1bf68567ede4c26d3e34826a45f03e24b0c
-          path: _deps/agda-finite-fourier
-
-      - run: |
-          echo "$GITHUB_WORKSPACE/_deps/agda-polynomial-algebra/agda-polynomial-algebra.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
-          echo "$GITHUB_WORKSPACE/_deps/agda-finite-fourier/agda-finite-fourier.agda-lib" >> "${{ steps.agda.outputs.agda-dir }}/libraries"
+      - name: Register dependencies
+        run: |
+          register() {
+            git clone --quiet "https://github.com/verify-right/$1" "$RUNNER_TEMP/$1"
+            git -C "$RUNNER_TEMP/$1" checkout --quiet "$2"
+            printf '\n%s\n' "$RUNNER_TEMP/$1/$1.agda-lib" >> "$AGDA_DIR/libraries"
+          }
+          register agda-refactor-shapes a9ed95e857b309133b392048aba4c38df4ea98e7
+          register agda-polynomial-algebra 76bd0140fbfb3830ad0a4bc8aad61dfdf2020dd3
+          register agda-number-theory a2488d10100b31da1236fb5ccb4333d8e6c338a4
+          register agda-finite-fourier b2f194edadaa18887dcfcf1512486bfbeb188e8b
+          register agda-probability 5e39d7170ea157f9ed686bc04bc940835d99e16e
 
       - uses: actions/cache@v5
         with:

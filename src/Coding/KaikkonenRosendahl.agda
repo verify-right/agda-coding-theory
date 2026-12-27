@@ -17,7 +17,7 @@ open import Coding.Binary using (Word; Matrix; apply; apply-congˡ; _≐_)
 import Data.Fin.Base as Fin
 import Data.Nat.Base as ℕ
 import Data.Bool.Properties as B
-open import Data.Bool.Base using (_∧_)
+open import Algebra.FinQuantifier using (all; all-elim)
 open import Coding.PairLeaders public using (Leader; none; one; two; word)
 open import Coding.PairLeaders using (size; matrix; certificate; module Certified)
 open import Coding.Covering using (Covering; check)
@@ -96,28 +96,20 @@ H = matrix columns
 
 -- H = [I₁₀ | M] entrywise, checked on all 510 entries.
 private
-  allFin : ∀ n → (Fin n → Bool) → Bool
-  allFin ℕ.zero f = true
-  allFin (ℕ.suc n) f = f Fin.zero ∧ allFin n (λ i → f (Fin.suc i))
-  allFin-sound : ∀ n f → T (allFin n f) → ∀ i → T (f i)
-  allFin-sound (ℕ.suc n) f t Fin.zero with f Fin.zero | t
-  ... | true | _ = _
-  allFin-sound (ℕ.suc n) f t (Fin.suc i) with f Fin.zero | t
-  ... | true | t′ = allFin-sound n _ t′ i
   eqᵇ : Bool → Bool → Bool
   eqᵇ a b = does (a B.≟ b)
-  eqᵇ-sound : ∀ a b → T (eqᵇ a b) → a ≡ b
+  eqᵇ-sound : ∀ a b → eqᵇ a b ≡ true → a ≡ b
   eqᵇ-sound false false _ = refl
   eqᵇ-sound true true _ = refl
   entries : Bool
-  entries = allFin 10 (λ r → allFin 51 (λ c → eqᵇ (H r c) (systematic M r c)))
+  entries = all (λ r → all (λ c → eqᵇ (H r c) (systematic M r c)))
   entries-ok : entries ≡ true
   entries-ok = refl
 
 systematic-H : ∀ r c → H r c ≡ systematic M r c
 systematic-H r c = eqᵇ-sound (H r c) (systematic M r c)
-  (allFin-sound 51 (λ c → eqᵇ (H r c) (systematic M r c))
-    (allFin-sound 10 (λ r → allFin 51 (λ c → eqᵇ (H r c) (systematic M r c))) (subst T (sym entries-ok) _) r) c)
+  (all-elim (λ c → eqᵇ (H r c) (systematic M r c))
+    (all-elim (λ r → all (λ c → eqᵇ (H r c) (systematic M r c))) entries-ok r) c)
 
 -- A leader of minimum weight for each syndrome.
 table : Vec Bool 10 → Leader 51
